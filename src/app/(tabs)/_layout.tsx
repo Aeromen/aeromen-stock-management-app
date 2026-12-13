@@ -64,7 +64,8 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
 
 export default function TabsLayout() {
   const c = useColors();
-  const { user } = useAuth();
+  const { user, ready } = useAuth();
+  if (!ready) return null;
   if (!user) return <Redirect href="/login" />;
   return (
     <Tabs tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }}>

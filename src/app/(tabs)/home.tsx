@@ -5,8 +5,9 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Badge, Card, Divider, IconButton, IconTile, InkCard, Ring, Row, Screen, SectionTitle, tap, type IconName } from '@/components/ui';
 import { bins, productById, productName, warehouses } from '@/data/mock';
-import type { Permission } from '@/lib/access';
+import { MODULES, type Permission } from '@/lib/access';
 import { useAccess, useAuth } from '@/lib/auth';
+import { useThemePref } from '@/lib/theme-pref';
 import { binTotal, consolidationHints, timeAgo, totals, useStore, type ActivityType } from '@/lib/store';
 import { font, num, useColors, type Palette } from '@/theme';
 
@@ -15,7 +16,7 @@ const ACTIONS: Action[] = [
   { label: 'Put away', icon: 'arrow-down-outline', tone: 'primary', href: '/scan?mode=putaway', perm: 'stock.putaway' },
   { label: 'Find stock', icon: 'search-outline', tone: 'indigo', href: '/search', perm: 'stock.view' },
   { label: 'Transfer', icon: 'swap-horizontal-outline', tone: 'teal', href: '/transfer', perm: 'stock.transfer' },
-  { label: 'Bin QR', icon: 'qr-code-outline', tone: 'green', href: '/scan?mode=bin', perm: 'stock.view' },
+  { label: 'Rack QR', icon: 'qr-code-outline', tone: 'green', href: '/scan?mode=bin', perm: 'stock.view' },
   { label: 'Pick list', icon: 'clipboard-outline', tone: 'amber', href: '/orders', perm: 'orders.view' },
   { label: 'Ask AI', icon: 'sparkles-outline', tone: 'red', href: '/assistant', perm: 'ai.use' },
 ];
@@ -34,7 +35,10 @@ export default function Home() {
   const c = useColors();
   const { user } = useAuth();
   const { can, role } = useAccess();
+  const { setPref } = useThemePref();
   const actions = ACTIONS.filter((a) => can(a.perm));
+  // Modules not built yet that this person already has access to (HR, Sales).
+  const upcoming = MODULES.filter((m) => !m.live && m.permissions.some((p) => can(p.id)));
   const { stock, activity, orders, lastSync } = useStore();
   const t = totals(stock);
   const hints = consolidationHints(stock);
@@ -42,7 +46,7 @@ export default function Home() {
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
-  // Fill % of each rack in the main godown, for the small bar chart.
+  // Fill % of each row in the main godown, for the small bar chart.
   const main = warehouses[0];
   const rackFill = main.racks.map((r) => {
     const rb = bins.filter((b) => b.warehouseId === main.id && b.rack === r);
@@ -65,6 +69,7 @@ export default function Home() {
           </Row>
           <Row style={{ gap: 10 }}>
             {can('stock.view') && <IconButton icon="search-outline" onPress={() => router.push('/search')} />}
+            <IconButton icon={c.dark ? 'sunny-outline' : 'moon-outline'} onPress={() => setPref(c.dark ? 'light' : 'dark')} />
             <IconButton icon="notifications-outline" badge />
           </Row>
         </Row>
@@ -101,7 +106,7 @@ export default function Home() {
             {t.usedBins}
             <Text style={{ color: c.muted, fontSize: 15 }}>/{t.totalBins}</Text>
           </Text>
-          <Text style={[font.small, { color: c.muted }]}>Bins in use</Text>
+          <Text style={[font.small, { color: c.muted }]}>Racks in use</Text>
           <View style={{ alignItems: 'center', marginTop: 14 }}>
             <Ring value={t.usedBins / t.totalBins} size={86} stroke={9} color={c.teal}>
               <Ionicons name="cube-outline" size={22} color={c.textSoft} />
@@ -109,7 +114,7 @@ export default function Home() {
           </View>
         </Card>
         <Card style={{ flex: 1 }} onPress={() => router.push('/racks')}>
-          <Text style={[font.h2, { color: c.text }]}>{main.racks.length} racks</Text>
+          <Text style={[font.h2, { color: c.text }]}>{main.racks.length} rows</Text>
           <Text style={[font.small, { color: c.muted }]}>How full, {main.short}</Text>
           <Row style={{ alignItems: 'flex-end', gap: 4, height: 86, marginTop: 14 }}>
             {rackFill.map((r) => (
@@ -143,7 +148,8 @@ export default function Home() {
         </Card>
       </Animated.View>}
 
-      <SectionTitle title="Quick actions" />
+      {actions.length > 0 && <SectionTitle title="Quick actions" />}
+      {actions.length > 0 && (
       <Card style={{ paddingVertical: 8, paddingHorizontal: 6 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           {actions.map((a) => (
@@ -160,13 +166,29 @@ export default function Home() {
           ))}
         </View>
       </Card>
+      )}
+
+      {upcoming.length > 0 && (
+        <>
+          <SectionTitle title="Your other modules" />
+          <Row style={{ gap: 12 }}>
+            {upcoming.map((m) => (
+              <Card key={m.id} style={{ flex: 1 }}>
+                <IconTile icon={m.icon} color={c.indigo} size={40} />
+                <Text style={[font.h3, { color: c.text, marginTop: 12 }]}>{m.name.replace(' management', '')}</Text>
+                <Text style={[font.small, { color: c.muted, marginTop: 2 }]}>Coming soon</Text>
+              </Card>
+            ))}
+          </Row>
+        </>
+      )}
 
       {can('stock.transfer') && hints.length > 0 && (
         <>
-          <SectionTitle title="Free up space" action={`${hints.length} bins`} onAction={() => router.push('/racks')} />
+          <SectionTitle title="Free up space" action={`${hints.length} racks`} onAction={() => router.push('/racks')} />
           <Card style={{ paddingVertical: 4 }}>
             <Text style={[font.small, { color: c.muted, paddingVertical: 10 }]}>
-              Move a few loose pieces to where the same item already sits, and these bins become empty.
+              Move a few loose pieces to where the same item already sits, and these racks become empty.
             </Text>
             {hints.slice(0, 3).map((h) => {
               const p = productById(h.productId);

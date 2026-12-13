@@ -52,7 +52,7 @@ export default function Transfer() {
           </Animated.Text>
           {binTotal(stock, from.id) === 0 && (
             <Animated.View entering={FadeIn.delay(500)} style={{ marginTop: 16, backgroundColor: c.greenSoft, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill }}>
-              <Text style={[font.small, { color: c.green, fontWeight: '600' }]}>Bin {from.code} is now empty 🎉</Text>
+              <Text style={[font.small, { color: c.green, fontWeight: '600' }]}>Rack {from.code} is now empty 🎉</Text>
             </Animated.View>
           )}
           <Button title="Done" style={{ marginTop: 36, alignSelf: 'stretch' }} onPress={() => router.back()} />
@@ -63,7 +63,7 @@ export default function Transfer() {
   }
 
   return (
-    <Screen header={<TopBar title="Transfer stock" subtitle="Move pieces from one bin to another" />}>
+    <Screen header={<TopBar title="Transfer stock" subtitle="Move pieces from one rack to another" />}>
       <View>
         <BinSlot label="FROM" bin={from} color={c.amber} text={fromText} setText={setFromText} onSubmit={() => pick(fromText, (b) => { setFrom(b); setQty({}); })} onClear={() => { setFrom(undefined); setQty({}); }} />
         <View style={{ alignItems: 'center', marginVertical: -10, zIndex: 2 }}>
@@ -77,7 +77,7 @@ export default function Transfer() {
       {from && (
         <>
           <SectionTitle title={`Pick items from ${from.code}`} action={items.length ? 'Move all' : undefined} onAction={() => setQty(Object.fromEntries(items.map((i) => [i.productId, i.qty])))} />
-          {items.length === 0 && <Empty icon="cube-outline" title="This bin is empty" />}
+          {items.length === 0 && <Empty icon="cube-outline" title="This rack is empty" />}
           {items.map((it, i) => (
             <Animated.View key={it.productId} entering={FadeInDown.delay(i * 40)}>
               <Card style={{ marginBottom: 10 }}>
@@ -106,7 +106,7 @@ export default function Transfer() {
           setDone(total);
         }}
       />
-      {from && to && from.id === to.id && <Text style={[font.small, { color: c.red, textAlign: 'center', marginTop: 8 }]}>From and To are the same bin</Text>}
+      {from && to && from.id === to.id && <Text style={[font.small, { color: c.red, textAlign: 'center', marginTop: 8 }]}>From and To are the same rack</Text>}
     </Screen>
   );
 }
@@ -129,7 +129,7 @@ function BinSlot({ label, bin, color, text, setText, onSubmit, onClear }: { labe
       ) : (
         <Row style={{ gap: 10 }}>
           <View style={{ flex: 1 }}>
-            <Field icon="grid-outline" placeholder="Type bin, e.g. A-3" autoCapitalize="characters" value={text} onChangeText={setText} onSubmitEditing={onSubmit} returnKeyType="done" />
+            <Field icon="grid-outline" placeholder="Type rack, e.g. A-3" autoCapitalize="characters" value={text} onChangeText={setText} onSubmitEditing={onSubmit} returnKeyType="done" />
           </View>
           <Pressable onPress={onSubmit}>
             <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>

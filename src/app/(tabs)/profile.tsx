@@ -3,9 +3,10 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Image, Pressable, Switch, Text, View } from 'react-native';
 
-import { Button, Card, IconTile, Row, Screen, SectionTitle, buzz, type IconName } from '@/components/ui';
+import { Button, Card, IconTile, Row, Screen, SectionTitle, buzz, tap, type IconName } from '@/components/ui';
 import { useAccess, useAuth } from '@/lib/auth';
 import { timeAgo, useStore } from '@/lib/store';
+import { useThemePref, type ThemePref } from '@/lib/theme-pref';
 import { font, useColors } from '@/theme';
 
 const SYNCS: { label: string; every: string; icon: IconName }[] = [
@@ -78,6 +79,9 @@ export default function Profile() {
         ))}
       </Card>
 
+      <SectionTitle title="Appearance" />
+      <ThemePicker />
+
       <SectionTitle title="Scanner" />
       <Card style={{ paddingVertical: 4 }}>
         <Toggle icon="pulse" label="Vibrate on scan" value={haptics} onChange={setHaptics} />
@@ -87,8 +91,8 @@ export default function Profile() {
       <SectionTitle title="Tools" />
       <Card style={{ paddingVertical: 4 }}>
         {can('ai.use') && <Link icon="sparkles" label="Ask the AI assistant" onPress={() => router.push('/assistant')} />}
-        {can('stock.transfer') && <Link icon="swap-horizontal" label="Transfer between bins" onPress={() => router.push('/transfer')} border={can('ai.use')} />}
-        <Link icon="print" label="Print bin QR stickers" border={can('ai.use') || can('stock.transfer')} />
+        {can('stock.transfer') && <Link icon="swap-horizontal" label="Transfer between racks" onPress={() => router.push('/transfer')} border={can('ai.use')} />}
+        <Link icon="print" label="Print rack QR stickers" border={can('ai.use') || can('stock.transfer')} />
       </Card>
 
       <Button title="Sign out" icon="log-out-outline" variant="ghost" style={{ marginTop: 26 }} onPress={() => {
@@ -119,5 +123,43 @@ function Link({ icon, label, onPress, border }: { icon: IconName; label: string;
       <Text style={[font.body, { color: c.text, flex: 1 }]}>{label}</Text>
       <Ionicons name="chevron-forward" size={18} color={c.muted} />
     </Pressable>
+  );
+}
+
+const THEMES: { id: ThemePref; label: string; icon: IconName }[] = [
+  { id: 'system', label: 'Phone', icon: 'phone-portrait-outline' },
+  { id: 'light', label: 'Light', icon: 'sunny-outline' },
+  { id: 'dark', label: 'Dark', icon: 'moon-outline' },
+];
+
+function ThemePicker() {
+  const c = useColors();
+  const { pref, setPref } = useThemePref();
+  return (
+    <Card style={{ padding: 6 }}>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {THEMES.map((t) => {
+          const on = pref === t.id;
+          return (
+            <Pressable
+              key={t.id}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={`${t.label} theme`}
+              onPress={() => {
+                tap();
+                setPref(t.id);
+              }}
+              style={{ flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 14, backgroundColor: on ? c.primarySoft : 'transparent' }}>
+              <Ionicons name={t.icon} size={22} color={on ? c.primary : c.muted} />
+              <Text style={[font.small, { color: on ? c.text : c.muted, marginTop: 6, fontWeight: on ? '600' : '400' }]}>{t.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={[font.small, { color: c.muted, fontSize: 12, textAlign: 'center', paddingVertical: 8 }]}>
+        {pref === 'system' ? 'Follows your phone’s light or dark setting' : `Always ${pref}, whatever the phone uses`}
+      </Text>
+    </Card>
   );
 }

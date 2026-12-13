@@ -25,7 +25,7 @@ export default function ProductScreen() {
         <Text style={[font.tiny, { color: 'rgba(255,255,255,0.8)' }]}>ON RACKS</Text>
         <Row style={{ alignItems: 'flex-end', gap: 10, marginTop: 4 }}>
           <Text style={{ fontSize: 48, fontWeight: '600', color: '#fff', letterSpacing: -1.5 }}>{total}</Text>
-          <Text style={[font.body, { color: 'rgba(255,255,255,0.85)', marginBottom: 10 }]}>pcs in {locs.length} bins</Text>
+          <Text style={[font.body, { color: 'rgba(255,255,255,0.85)', marginBottom: 10 }]}>pcs in {locs.length} racks</Text>
         </Row>
         <Row style={{ gap: 8, marginTop: 6 }}>
           <View style={{ backgroundColor: 'rgba(255,255,255,0.08)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 }}>

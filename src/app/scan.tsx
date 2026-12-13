@@ -26,8 +26,8 @@ import { font, radius, useColors, type Palette } from '@/theme';
 type Mode = 'putaway' | 'bin' | 'search';
 
 const MODES: { id: Mode; label: string; hint: string; perm: Permission }[] = [
-  { id: 'putaway', label: 'Put away', hint: 'Scan the bin QR, then scan every piece', perm: 'stock.putaway' },
-  { id: 'bin', label: 'Bin QR', hint: 'Scan a bin QR to see what is inside', perm: 'stock.view' },
+  { id: 'putaway', label: 'Put away', hint: 'Scan the rack QR, then scan every piece', perm: 'stock.putaway' },
+  { id: 'bin', label: 'Rack QR', hint: 'Scan a rack QR to see what is inside', perm: 'stock.view' },
   { id: 'search', label: 'Find item', hint: 'Scan a product barcode to see its racks', perm: 'stock.view' },
 ];
 
@@ -69,7 +69,7 @@ export default function Scan() {
     if (raw === last.current.code && now - last.current.at < 900) return;
     last.current = { code: raw, at: now };
 
-    const asBin = raw.toUpperCase().startsWith('BIN:') || /^[A-Z]-\d+$/i.test(raw.trim()) ? resolveBin(raw) : undefined;
+    const asBin = /^(BIN|RACK):/i.test(raw.trim()) || /^[A-Z]-\d+$/i.test(raw.trim()) ? resolveBin(raw) : undefined;
     if (asBin) {
       buzz();
       if (mode === 'bin') {
@@ -77,7 +77,7 @@ export default function Scan() {
         return;
       }
       setBin(asBin);
-      setToast({ text: `Bin ${asBin.code} selected`, ok: true });
+      setToast({ text: `Rack ${asBin.code} selected`, ok: true });
       return;
     }
     const p = findProduct(raw);
@@ -93,12 +93,12 @@ export default function Scan() {
     }
     if (mode === 'bin') {
       buzzError();
-      setToast({ text: 'That is a product. Scan a bin QR.', ok: false });
+      setToast({ text: 'That is a product. Scan a rack QR.', ok: false });
       return;
     }
     if (!bin) {
       buzzError();
-      setToast({ text: 'Scan the bin QR first', ok: false });
+      setToast({ text: 'Scan the rack QR first', ok: false });
       return;
     }
     tap();
@@ -110,8 +110,8 @@ export default function Scan() {
 
   // For the emulator, whose camera cannot read real labels.
   function simulate() {
-    if (mode === 'bin') return handle('BIN:MAIN:A-3');
-    if (mode === 'putaway' && !bin) return handle('BIN:MAIN:B-4');
+    if (mode === 'bin') return handle('RACK:MAIN:A-3');
+    if (mode === 'putaway' && !bin) return handle('RACK:MAIN:B-4');
     handle(products[Math.floor(Math.random() * 6)].barcode);
   }
 
@@ -170,7 +170,7 @@ export default function Scan() {
         <View style={s.permCard}>
           <Ionicons name="camera" size={34} color={c.teal} />
           <Text style={[font.h3, { color: c.text, marginTop: 12 }]}>Camera access needed</Text>
-          <Text style={[font.small, { color: c.muted, textAlign: 'center', marginTop: 6 }]}>To scan barcodes and bin QR codes</Text>
+          <Text style={[font.small, { color: c.muted, textAlign: 'center', marginTop: 6 }]}>To scan barcodes and rack QR codes</Text>
           <Button title="Allow camera" icon="camera-outline" onPress={requestPerm} style={{ marginTop: 16, alignSelf: 'stretch' }} />
         </View>
       )}
@@ -200,7 +200,7 @@ export default function Scan() {
           <Animated.View entering={FadeInDown} style={{ marginBottom: 12 }}>
             <Field
               icon="barcode-outline"
-              placeholder="Barcode, item code or bin (A-1)"
+              placeholder="Barcode, item code or rack (A-1)"
               autoCapitalize="characters"
               value={code}
               onChangeText={setCode}
@@ -219,7 +219,7 @@ export default function Scan() {
               <Row style={{ gap: 10 }}>
                 <View style={[s.binTag, { backgroundColor: bin ? c.tealSoft : c.surface3 }]}>
                   <Ionicons name="qr-code" size={16} color={bin ? c.teal : c.muted} />
-                  <Text style={[font.h3, { color: bin ? c.teal : c.muted, marginLeft: 6 }]}>{bin ? bin.code : 'No bin'}</Text>
+                  <Text style={[font.h3, { color: bin ? c.teal : c.muted, marginLeft: 6 }]}>{bin ? bin.code : 'No rack'}</Text>
                 </View>
                 {bin && <Text style={[font.small, { color: c.muted }]}>{binById(bin.id) ? bin.warehouseId : ''}</Text>}
               </Row>
@@ -249,7 +249,7 @@ export default function Scan() {
           </>
         ) : (
           <Text style={[font.small, { color: c.muted, textAlign: 'center', paddingVertical: 10 }]}>
-            Point the camera at a {mode === 'bin' ? 'bin QR sticker' : 'product barcode'}
+            Point the camera at a {mode === 'bin' ? 'rack QR sticker' : 'product barcode'}
           </Text>
         )}
       </View>

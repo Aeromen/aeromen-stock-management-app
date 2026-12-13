@@ -1,14 +1,29 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { warehouses, type Warehouse } from '@/data/mock';
-import { seedRoles, seedUsers, type AppUser, type Permission, type Role } from '@/lib/access';
+import { ALL_PERMISSIONS, seedRoles, seedUsers, type AppUser, type Permission, type Role } from '@/lib/access';
 
-// UI phase: users and roles live in memory. Later the API stores them in Postgres, checks the password
-// (hashed), and returns a signed token holding the user's role and godowns.
+// UI phase: users, roles and who is signed in are saved on the phone (AsyncStorage), so people stay
+// signed in after closing the app. Later this becomes a signed token in expo-secure-store and the
+// users and roles come from the server.
+const KEY = 'aeromen.auth.v1';
+
+/** Keep roles saved by an older app version up to date: add new built-in roles, give Owner every permission. */
+function upgradeRoles(saved: Role[]): Role[] {
+  const list = saved.map((r) => (r.system ? { ...r, permissions: ALL_PERMISSIONS } : r));
+  for (const seed of seedRoles) if (!list.some((r) => r.id === seed.id)) list.push(seed);
+  return list;
+}
+
+// With the server, the API stores users and roles in Postgres, checks the password (hashed) and
+// returns a signed token holding the user's role and godowns.
 
 export type SignInResult = 'ok' | 'wrong' | 'inactive';
 
 type Auth = {
+  /** False until the saved session has been read; show nothing (the splash) until then. */
+  ready: boolean;
   user: AppUser | null;
   users: AppUser[];
   roles: Role[];
@@ -26,6 +41,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [users, setUsers] = useState<AppUser[]>(seedUsers);
   const [roles, setRoles] = useState<Role[]>(seedRoles);
   const [userId, setUserId] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(KEY)
+      .then((raw) => {
+        if (!raw) return;
+        const d = JSON.parse(raw) as { users?: AppUser[]; roles?: Role[]; userId?: string | null };
+        if (Array.isArray(d.users) && d.users.length) setUsers(d.users);
+        if (Array.isArray(d.roles) && d.roles.length) setRoles(upgradeRoles(d.roles));
+        if (d.userId) setUserId(d.userId);
+      })
+      .catch(() => {})
+      .finally(() => setReady(true));
+  }, []);
+
+  useEffect(() => {
+    if (ready) AsyncStorage.setItem(KEY, JSON.stringify({ users, roles, userId })).catch(() => {});
+  }, [ready, users, roles, userId]);
 
   const signIn = useCallback(
     async (email: string, password: string): Promise<SignInResult> => {
@@ -51,11 +84,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
   const deleteRole = useCallback((id: string) => setRoles((list) => list.filter((x) => x.id !== id || x.system)), []);
 
-  const user = users.find((u) => u.id === userId) ?? null;
+  // A person the admin switched off or removed is signed out straight away.
+  const user = users.find((u) => u.id === userId && u.active) ?? null;
 
   const value = useMemo(
-    () => ({ user, users, roles, signIn, signOut, saveUser, deleteUser, saveRole, deleteRole }),
-    [user, users, roles, signIn, signOut, saveUser, deleteUser, saveRole, deleteRole],
+    () => ({ ready, user, users, roles, signIn, signOut, saveUser, deleteUser, saveRole, deleteRole }),
+    [ready, user, users, roles, signIn, signOut, saveUser, deleteUser, saveRole, deleteRole],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

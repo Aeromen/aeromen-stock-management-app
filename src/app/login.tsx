@@ -100,17 +100,9 @@ export default function Login() {
 
               <Button title="Sign in" loading={loading} onPress={submit} style={{ marginTop: 24 }} />
 
-              <Text style={[font.small, { color: c.faint, textAlign: 'center', marginTop: 22, marginBottom: 12 }]}>Coming soon</Text>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <View style={[s.alt, { borderColor: c.border }]}>
-                  <Ionicons name="logo-google" size={16} color={c.faint} />
-                  <Text style={[font.small, { color: c.faint, marginLeft: 8 }]}>Google</Text>
-                </View>
-                <View style={[s.alt, { borderColor: c.border }]}>
-                  <Ionicons name="phone-portrait-outline" size={16} color={c.faint} />
-                  <Text style={[font.small, { color: c.faint, marginLeft: 8 }]}>Phone OTP</Text>
-                </View>
-              </View>
+              <Text style={[font.small, { color: c.muted, textAlign: 'center', marginTop: 18, lineHeight: 19 }]}>
+                Your admin creates your login. Ask them if you have forgotten your password.
+              </Text>
             </Animated.View>
           </Animated.View>
 
@@ -127,5 +119,4 @@ const s = StyleSheet.create({
   card: { borderRadius: radius.xl, padding: 22 },
   label: { fontSize: 13, fontWeight: '500', marginBottom: 8 },
   error: { flexDirection: 'row', alignItems: 'center', marginTop: 14, padding: 12, borderRadius: radius.md },
-  alt: { flex: 1, height: 44, borderRadius: radius.pill, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
 });

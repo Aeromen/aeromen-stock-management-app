@@ -106,7 +106,7 @@ export default function OrderScreen() {
       })}
       <Row style={{ gap: 6, marginTop: 2 }}>
         <Ionicons name="sparkles" size={12} color={c.green} />
-        <Text style={[font.small, { color: c.muted, fontSize: 12 }]}>Green bins become empty after this pick</Text>
+        <Text style={[font.small, { color: c.muted, fontSize: 12 }]}>Green racks become empty after this pick</Text>
       </Row>
 
       {o.status === 'new' && can('orders.assign') && (

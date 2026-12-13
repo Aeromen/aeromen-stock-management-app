@@ -17,6 +17,12 @@ export type Permission =
   | 'bills.send'
   | 'logic.sync'
   | 'ai.use'
+  // Sales management (module coming later; access can be given now)
+  | 'sales.view'
+  | 'sales.manage'
+  // HR management (module coming later; access can be given now)
+  | 'hr.view'
+  | 'hr.manage'
   // Admin
   | 'admin.users';
 
@@ -24,6 +30,7 @@ export type ModuleDef = {
   id: string;
   name: string;
   icon: IconName;
+  /** false = the module itself is not built yet; access can still be given now and starts working when it ships. */
   live: boolean;
   permissions: { id: Permission; label: string; hint: string }[];
 };
@@ -35,9 +42,9 @@ export const MODULES: ModuleDef[] = [
     icon: 'cube-outline',
     live: true,
     permissions: [
-      { id: 'stock.view', label: 'See stock and racks', hint: 'Rack map, bins, find items' },
-      { id: 'stock.putaway', label: 'Put away stock', hint: 'Scan pieces into a bin' },
-      { id: 'stock.transfer', label: 'Move stock between bins', hint: 'Transfers and free-up-space moves' },
+      { id: 'stock.view', label: 'See stock and racks', hint: 'Rack map, rack contents, find items' },
+      { id: 'stock.putaway', label: 'Put away stock', hint: 'Scan pieces into a rack' },
+      { id: 'stock.transfer', label: 'Move stock between racks', hint: 'Transfers and free-up-space moves' },
       { id: 'stock.mismatch', label: 'See Logic mismatches', hint: 'Items where the app and Logic differ' },
       { id: 'orders.view', label: 'See sales orders', hint: 'Orders tab and order details' },
       { id: 'orders.assign', label: 'Assign pickers', hint: 'Send a pick slip to a picker' },
@@ -48,8 +55,26 @@ export const MODULES: ModuleDef[] = [
       { id: 'ai.use', label: 'Use the AI assistant', hint: 'Ask where stock is' },
     ],
   },
-  { id: 'sales', name: 'Sales management', icon: 'trending-up-outline', live: false, permissions: [] },
-  { id: 'hr', name: 'HR management', icon: 'people-outline', live: false, permissions: [] },
+  {
+    id: 'sales',
+    name: 'Sales management',
+    icon: 'trending-up-outline',
+    live: false,
+    permissions: [
+      { id: 'sales.view', label: 'See sales reports', hint: 'Party-wise sales, targets, outstanding' },
+      { id: 'sales.manage', label: 'Manage sales team', hint: 'Set targets, assign parties and visits' },
+    ],
+  },
+  {
+    id: 'hr',
+    name: 'HR management',
+    icon: 'people-outline',
+    live: false,
+    permissions: [
+      { id: 'hr.view', label: 'See staff and attendance', hint: 'Staff list, attendance, leave' },
+      { id: 'hr.manage', label: 'Manage HR', hint: 'Mark attendance, approve leave, salary sheets' },
+    ],
+  },
   {
     id: 'admin',
     name: 'Admin',
@@ -75,16 +100,22 @@ export type AppUser = {
   active: boolean;
 };
 
+const dispatch = MODULES.find((m) => m.id === 'dispatch')!.permissions.map((p) => p.id);
+
+// Starting roles. The admin can edit these or add more in Users and roles.
 export const seedRoles: Role[] = [
   { id: 'owner', name: 'Owner', permissions: ALL_PERMISSIONS, system: true },
   {
     id: 'manager',
     name: 'Warehouse manager',
-    permissions: ALL_PERMISSIONS.filter((p) => p !== 'admin.users'),
+    permissions: dispatch,
   },
+  { id: 'ops-head', name: 'Operations head', permissions: [...dispatch, 'hr.view', 'hr.manage'] },
   { id: 'putaway', name: 'Putaway staff', permissions: ['stock.view', 'stock.putaway', 'stock.transfer'] },
   { id: 'picker', name: 'Picker', permissions: ['stock.view', 'orders.view', 'orders.pick'] },
   { id: 'packer', name: 'Packer', permissions: ['orders.view', 'orders.pack', 'bills.send'] },
+  { id: 'hr-manager', name: 'HR manager', permissions: ['hr.view', 'hr.manage'] },
+  { id: 'sales-manager', name: 'Sales manager', permissions: ['sales.view', 'sales.manage', 'stock.view', 'orders.view'] },
 ];
 
 // Demo staff for the UI phase. All demo staff use the same password as the admin login.
@@ -93,6 +124,7 @@ export const seedUsers: AppUser[] = [
   { id: 'u-suresh', name: 'Suresh Patil', email: 'suresh@aeromen.in', phone: '98200 11223', password: 'aeromen1234', roleId: 'manager', godowns: 'all', active: true },
   { id: 'u-deepak', name: 'Deepak Yadav', email: 'deepak@aeromen.in', phone: '98200 44556', password: 'aeromen1234', roleId: 'putaway', godowns: ['MAIN', 'JD'], active: true },
   { id: 'u-ravi', name: 'Ravi Kumar', email: 'ravi@aeromen.in', phone: '98200 77889', password: 'aeromen1234', roleId: 'picker', godowns: ['MAIN'], active: true },
+  { id: 'u-priya', name: 'Priya Desai', email: 'priya@aeromen.in', password: 'aeromen1234', roleId: 'hr-manager', godowns: 'all', active: true },
   { id: 'u-imran', name: 'Imran Shaikh', email: 'imran@aeromen.in', password: 'aeromen1234', roleId: 'packer', godowns: ['JD'], active: false },
 ];
 

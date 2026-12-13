@@ -204,9 +204,9 @@ export const binById = (id: string) => binMap.get(id);
 export const warehouseById = (id: string) => warehouses.find((w) => w.id === id)!;
 export const productName = (p: Product) => `${p.name} · ${p.size}`;
 
-/** Accepts "A-1", "MAIN:A-1", "BIN:MAIN:A-1" or "jd/a-1". */
+/** Accepts "A-1", "MAIN:A-1", "RACK:MAIN:A-1" (or the older "BIN:MAIN:A-1") or "jd/a-1". */
 export function resolveBin(input: string, defaultWh = 'MAIN'): Bin | undefined {
-  const s = input.trim().toUpperCase().replace(/^BIN:/, '').replace('/', ':');
+  const s = input.trim().toUpperCase().replace(/^(BIN|RACK):/, '').replace('/', ':');
   if (s.includes(':')) return binById(s);
   return binById(`${defaultWh}:${s}`);
 }

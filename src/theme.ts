@@ -104,7 +104,7 @@ export function fillLevel(qty: number, capacity: number): FillLevel {
 
 export const fillLabel: Record<FillLevel, string> = { empty: 'Empty', low: 'Low', mid: 'Half', full: 'Full', over: 'Over' };
 
-/** Bin colours for the rack map: empty → grey, then deeper orange as the bin fills, red when over. */
+/** Rack colours for the rack map: empty → grey, then deeper orange as the rack fills, red when over. */
 export function fillColors(c: Palette): Record<FillLevel, { bg: string; fg: string }> {
   return {
     empty: { bg: c.surface2, fg: c.faint },

@@ -16,11 +16,11 @@ All accounts use the client's email (aeromenclothingllp@gmail.com), and the clie
 | Firebase project `aeromen-stock-app` | Created. Next steps in section 3 |
 | AWS account (322983839600, Mumbai) | Exists. The keys on this laptop (`aeromen-api-user`) can only reach S3; see section 4.1 |
 | WhatsApp | Client already uses **AiSensy**, so we reuse it (section 5) |
-| Apple Developer account | Not started. Needs the D-U-N-S number first |
+| Apple Developer account | Not started. Needs the D-U-N-S number first. Full steps for the client: [IOS-SETUP.md](IOS-SETUP.md) |
 | Logic ERP ticket | Sent or about to be sent (see the quotation doc) |
 
 **Start these early, because they wait on other people:**
-1. **D-U-N-S number** for the LLP (free, 1–2 weeks). Apple needs it for an organisation account.
+1. **D-U-N-S number** for the LLP (free, 1–2 weeks). Apple needs it for an organisation account. Step-by-step for the client in [IOS-SETUP.md](IOS-SETUP.md).
 2. **Apple Developer Program**, organisation account, about ₹8,700 / year.
 3. **AiSensy:** ask the client to approve a "sale bill" message template (section 5).
 4. **Logic ERP** answer on API or export access.

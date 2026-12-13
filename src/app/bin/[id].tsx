@@ -17,7 +17,7 @@ export default function BinScreen() {
   const { stock } = useStore();
   const [open, setOpen] = useState<string | null>(null);
   const bin = binById(id);
-  if (!bin) return <Screen header={<TopBar title="Bin not found" />}><Empty icon="help" title="No such bin" /></Screen>;
+  if (!bin) return <Screen header={<TopBar title="Rack not found" />}><Empty icon="help" title="No such rack" /></Screen>;
 
   const items = contentsOf(stock, bin.id);
   const total = binTotal(stock, bin.id);
@@ -25,11 +25,11 @@ export default function BinScreen() {
   const wh = warehouseById(bin.warehouseId);
 
   return (
-    <Screen header={<TopBar title={`Bin ${bin.code}`} subtitle={wh.name} />}>
+    <Screen header={<TopBar title={`Rack ${bin.code}`} subtitle={wh.name} />}>
       <InkCard style={level === 'over' ? { backgroundColor: c.red } : undefined}>
         <Row style={{ justifyContent: 'space-between' }}>
           <View>
-            <Text style={[font.tiny, { color: 'rgba(255,255,255,0.8)' }]}>RACK {bin.rack} · COLUMN {bin.col}</Text>
+            <Text style={[font.tiny, { color: 'rgba(255,255,255,0.8)' }]}>ROW {bin.rack} · COLUMN {bin.col}</Text>
             <Text style={{ fontSize: 44, fontWeight: '600', color: '#fff', letterSpacing: -1.5, marginTop: 6 }}>{total}</Text>
             <Text style={[font.small, { color: 'rgba(255,255,255,0.85)' }]}>pcs · {items.length} items · capacity {bin.capacity}</Text>
           </View>
@@ -40,8 +40,8 @@ export default function BinScreen() {
         <View style={{ marginTop: 16, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center' }}>
           <Ionicons name="qr-code" size={28} color="#fff" />
           <View style={{ marginLeft: 12, flex: 1 }}>
-            <Text style={[font.mono, { color: '#fff' }]}>BIN:{bin.id}</Text>
-            <Text style={[font.small, { color: 'rgba(255,255,255,0.7)', fontSize: 12 }]}>Code printed on this bin&apos;s QR sticker</Text>
+            <Text style={[font.mono, { color: '#fff' }]}>RACK:{bin.id}</Text>
+            <Text style={[font.small, { color: 'rgba(255,255,255,0.7)', fontSize: 12 }]}>Code printed on this rack&apos;s QR sticker</Text>
           </View>
         </View>
       </InkCard>
@@ -51,8 +51,8 @@ export default function BinScreen() {
         {can('stock.putaway') && <Button title="Put away" icon="add" style={{ flex: 1 }} onPress={() => router.push('/scan?mode=putaway')} />}
       </Row>
 
-      <SectionTitle title="Inside this bin" />
-      {items.length === 0 && <Empty icon="cube-outline" title="Empty bin" text="Ready for new stock" />}
+      <SectionTitle title="Inside this rack" />
+      {items.length === 0 && <Empty icon="cube-outline" title="Empty rack" text="Ready for new stock" />}
       {items.map((it, i) => {
         const elsewhere = locationsOf(stock, it.productId).filter((l) => l.binId !== bin.id);
         const bigger = elsewhere.find((l) => l.qty > it.qty);
@@ -87,7 +87,7 @@ export default function BinScreen() {
                 }}
                 style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
                 <Text style={[font.small, { color: c.teal, fontWeight: '600' }]}>
-                  {elsewhere.length ? `In ${elsewhere.length} other bin${elsewhere.length === 1 ? "" : "s"}` : 'Only in this bin'}
+                  {elsewhere.length ? `In ${elsewhere.length} other rack${elsewhere.length === 1 ? "" : "s"}` : 'Only in this rack'}
                 </Text>
                 {elsewhere.length > 0 && <Ionicons name={isOpen ? 'chevron-up' : 'chevron-down'} size={16} color={c.teal} style={{ marginLeft: 4 }} />}
               </Pressable>

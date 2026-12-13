@@ -18,7 +18,7 @@ function answer(q: string, stock: ReturnType<typeof useStore>['stock']): string 
   const s = q.toLowerCase();
   if (s.includes('empty') || s.includes('free') || s.includes('khali')) {
     const h = consolidationHints(stock);
-    if (!h.length) return 'No loose bins right now. Every bin holds a good amount.';
+    if (!h.length) return 'No loose racks right now. Every rack holds a good amount.';
     return `You can free ${h.length} bins:\n` + h.slice(0, 5).map((x) => `• ${binById(x.fromBin)?.code}: move ${x.qty} pc to ${binById(x.toBin)?.code}`).join('\n');
   }
   if (s.includes('mismatch') || s.includes('logic')) {
@@ -28,7 +28,7 @@ function answer(q: string, stock: ReturnType<typeof useStore>['stock']): string 
   }
   if (s.includes('how much') || s.includes('total') || s.includes('located')) {
     const t = totals(stock);
-    return `${t.locatedPcs.toLocaleString('en-IN')} pcs are on racks out of ${t.erpPcs.toLocaleString('en-IN')} in Logic. ${t.usedBins} of ${t.totalBins} bins are in use.`;
+    return `${t.locatedPcs.toLocaleString('en-IN')} pcs are on racks out of ${t.erpPcs.toLocaleString('en-IN')} in Logic. ${t.usedBins} of ${t.totalBins} racks are in use.`;
   }
   const words = s.replace(/[^a-z0-9/ ]/g, ' ').split(/\s+/).filter((w) => w.length > 1 && !['where', 'is', 'the', 'find', 'kaha', 'hai', 'show', 'me'].includes(w));
   const scored = products
@@ -52,7 +52,7 @@ export default function Assistant() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { stock } = useStore();
-  const [msgs, setMsgs] = useState<Msg[]>([{ from: 'ai', text: 'Hi! Ask me where any item is, which bins can be emptied, or what differs from Logic ERP.' }]);
+  const [msgs, setMsgs] = useState<Msg[]>([{ from: 'ai', text: 'Hi! Ask me where any item is, which racks can be emptied, or what differs from Logic ERP.' }]);
   const [text, setText] = useState('');
   const [typing, setTyping] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1010460930913",
+    "project_id": "aeromen-stock-app",
+    "storage_bucket": "aeromen-stock-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1010460930913:android:7155da3a1a5a5ad7770b20",
+        "android_client_info": {
+          "package_name": "com.aeromen.stock"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAKMt_re0qbOxECduPBd6pj_rWOaCyRnoE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

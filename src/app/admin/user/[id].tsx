@@ -154,7 +154,7 @@ export default function EditUser() {
               <Pressable key={w.id} onPress={() => toggleGodown(w.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: c.border }}>
                 <Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? c.primary : c.faint} />
                 <Text style={[font.body, { color: c.text, flex: 1 }]}>{w.name}</Text>
-                <Text style={[font.small, { color: c.muted }]}>{w.racks.length * w.cols} bins</Text>
+                <Text style={[font.small, { color: c.muted }]}>{w.racks.length * w.cols} racks</Text>
               </Pressable>
             );
           })}

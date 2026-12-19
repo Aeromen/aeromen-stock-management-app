@@ -3,17 +3,18 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Image, Pressable, Switch, Text, View } from 'react-native';
 
-import { Button, Card, IconTile, Row, Screen, SectionTitle, buzz, tap, type IconName } from '@/components/ui';
+import { Button, Card, IconTile, Row, Screen, SectionTitle, TopBar, buzz, tap, type IconName } from '@/components/ui';
 import { useAccess, useAuth } from '@/lib/auth';
 import { timeAgo, useStore } from '@/lib/store';
 import { useThemePref, type ThemePref } from '@/lib/theme-pref';
 import { font, useColors } from '@/theme';
 
-const SYNCS: { label: string; every: string; icon: IconName }[] = [
-  { label: 'Live stock', every: 'Every 2 hours', icon: 'cube' },
-  { label: 'Sales orders', every: 'Every 2 hours', icon: 'receipt' },
-  { label: 'Original packing slips', every: 'Every hour', icon: 'document-text' },
-  { label: 'Sale bills', every: 'Every 2 hours', icon: 'cash' },
+// Updates by themselves every 30 minutes and each time the app is opened.
+const SYNCS: { label: string; icon: IconName }[] = [
+  { label: 'Live stock', icon: 'cube' },
+  { label: 'Sale orders', icon: 'receipt' },
+  { label: 'Packing slips', icon: 'document-text' },
+  { label: 'Sale bills', icon: 'cash' },
 ];
 
 export default function Profile() {
@@ -26,8 +27,7 @@ export default function Profile() {
   const [syncing, setSyncing] = useState(false);
 
   return (
-    <Screen tabs>
-      <Text style={[font.h1, { color: c.text, marginTop: 6 }]}>Account</Text>
+    <Screen header={<TopBar title="Me" />}>
 
       <Card style={{ marginTop: 18, padding: 18 }}>
         <Row style={{ gap: 14 }}>
@@ -72,7 +72,7 @@ export default function Profile() {
             <IconTile icon={s.icon} color={c.indigo} size={36} />
             <View style={{ flex: 1 }}>
               <Text style={[font.body, { color: c.text }]}>{s.label}</Text>
-              <Text style={[font.small, { color: c.muted, fontSize: 12 }]}>{s.every} · last {timeAgo(lastSync)}</Text>
+              <Text style={[font.small, { color: c.muted, fontSize: 12 }]}>Updated {timeAgo(lastSync)}</Text>
             </View>
             <Ionicons name="checkmark-circle" size={20} color={c.teal} />
           </Row>
@@ -86,13 +86,6 @@ export default function Profile() {
       <Card style={{ paddingVertical: 4 }}>
         <Toggle icon="pulse" label="Vibrate on scan" value={haptics} onChange={setHaptics} />
         <Toggle icon="volume-high" label="Beep on scan" value={beep} onChange={setBeep} border />
-      </Card>
-
-      <SectionTitle title="Tools" />
-      <Card style={{ paddingVertical: 4 }}>
-        {can('ai.use') && <Link icon="sparkles" label="Ask the AI assistant" onPress={() => router.push('/assistant')} />}
-        {can('stock.transfer') && <Link icon="swap-horizontal" label="Transfer between racks" onPress={() => router.push('/transfer')} border={can('ai.use')} />}
-        <Link icon="print" label="Print rack QR stickers" border={can('ai.use') || can('stock.transfer')} />
       </Card>
 
       <Button title="Sign out" icon="log-out-outline" variant="ghost" style={{ marginTop: 26 }} onPress={() => {

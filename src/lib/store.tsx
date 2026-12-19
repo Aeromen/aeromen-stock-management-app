@@ -1,5 +1,8 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 
+import { seedSlips, slipLines, type DirectOut, type PackingSlip, type SlipStatus } from '@/data/docs';
+import { useCompany } from '@/lib/company';
 import {
   binById,
   bins,
@@ -13,7 +16,7 @@ import {
   type StockRow,
 } from '@/data/mock';
 
-export type ActivityType = 'PUTAWAY' | 'TRANSFER' | 'PICK' | 'SYNC' | 'ADJUST';
+export type ActivityType = 'PUTAWAY' | 'TRANSFER' | 'PICK' | 'SYNC' | 'ADJUST' | 'OUT';
 export type Activity = { id: string; type: ActivityType; text: string; at: number; user: string };
 
 export type Allocation = { binId: string; qty: number };
@@ -27,6 +30,13 @@ type Store = {
   transfer: (fromBin: string, toBin: string, items: Record<string, number>, user?: string) => void;
   setOrderStatus: (orderId: string, status: OrderStatus, picker?: string) => void;
   syncNow: () => void;
+  slips: PackingSlip[];
+  /** Makes our packing slip from a sale order and gives it to a person to pick. Returns the slip id. */
+  createSlip: (orderId: string, assignedTo: string, by: string) => string;
+  updateSlip: (id: string, patch: Partial<PackingSlip> & { status?: SlipStatus }) => void;
+  directOuts: DirectOut[];
+  addDirectOut: (d: Omit<DirectOut, 'id' | 'number' | 'at'>) => string;
+  setDirectOutBill: (id: string, billNo: string) => void;
 };
 
 const now = Date.now();
@@ -44,6 +54,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState<SalesOrder[]>(initialOrders);
   const [activity, setActivity] = useState<Activity[]>(seedActivity);
   const [lastSync, setLastSync] = useState(now - 18 * 60e3);
+  const [slips, setSlips] = useState<PackingSlip[]>(seedSlips);
+  const [directOuts, setDirectOuts] = useState<DirectOut[]>(() => [
+    {
+      id: 'd1', number: 'OUT-0007', company: 'AEROMEN', at: now - 26 * 3600e3, party: 'Walk-in · Mehta Stores', reason: 'counter', by: 'Deepak',
+      items: initialStock.slice(40, 42).map((s) => ({ productId: s.productId, binId: s.binId, qty: 1 })),
+    },
+  ]);
 
   const log = useCallback((type: ActivityType, text: string, user = 'You') => {
     setActivity((a) => [{ id: String(Date.now()) + Math.random(), type, text, at: Date.now(), user }, ...a].slice(0, 40));
@@ -102,9 +119,77 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     log('SYNC', 'Logic ERP stock synced · 0 changes', 'System');
   }, [log]);
 
+  // Fresh data without anyone pressing a button: when the app is opened or brought back,
+  // and every 30 minutes while it stays open. (UI phase: only the time changes. Later this
+  // pulls the latest stock, orders, slips and bills from our server, which reads Logic.)
+  useEffect(() => {
+    const refresh = () => setLastSync(Date.now());
+    refresh();
+    const timer = setInterval(refresh, 30 * 60e3);
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') refresh();
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, []);
+
+  const createSlip = useCallback(
+    (orderId: string, assignedTo: string, by: string) => {
+      const o = initialOrders.find((x) => x.id === orderId)!;
+      const id = 's' + Date.now();
+      setSlips((list) => {
+        const n = 18823 + list.filter((x) => x.id.length > 3).length;
+        const slip: PackingSlip = {
+          id, number: `PS${n}`, company: o.company, date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+          orderId, party: o.customer, city: o.city, state: o.state, transport: o.transport, remark: o.remark,
+          status: 'assigned', assignedTo, assignedBy: by, lines: slipLines(o.lines),
+        };
+        return [slip, ...list];
+      });
+      setOrders((os) => os.map((x) => (x.id === orderId ? { ...x, status: 'picking', picker: assignedTo } : x)));
+      log('PICK', `${o.number} packing slip given to ${assignedTo}`, by);
+      return id;
+    },
+    [log],
+  );
+
+  const updateSlip = useCallback((id: string, patch: Partial<PackingSlip>) => {
+    setSlips((list) => {
+      const next = list.map((x) => (x.id === id ? { ...x, ...patch } : x));
+      const s = next.find((x) => x.id === id);
+      if (s && patch.status === 'packed') setOrders((os) => os.map((o) => (o.id === s.orderId ? { ...o, status: 'packed' } : o)));
+      return next;
+    });
+  }, []);
+
+  const addDirectOut = useCallback(
+    (d: Omit<DirectOut, 'id' | 'number' | 'at'>) => {
+      const id = 'd' + Date.now();
+      setDirectOuts((list) => [{ ...d, id, number: `OUT-${String(8 + list.length - 1).padStart(4, '0')}`, at: Date.now() }, ...list]);
+      setStock((prev) => {
+        const next = prev.map((s) => ({ ...s }));
+        for (const it of d.items) {
+          const row = next.find((s) => s.binId === it.binId && s.productId === it.productId);
+          if (row) row.qty -= Math.min(row.qty, it.qty);
+        }
+        return next.filter((s) => s.qty > 0);
+      });
+      const pcs = d.items.reduce((a, b) => a + b.qty, 0);
+      log('OUT', `${pcs} pcs taken out for ${d.party} · bill pending`, d.by);
+      return id;
+    },
+    [log],
+  );
+
+  const setDirectOutBill = useCallback((id: string, billNo: string) => {
+    setDirectOuts((list) => list.map((x) => (x.id === id ? { ...x, billNo } : x)));
+  }, []);
+
   const value = useMemo(
-    () => ({ stock, orders, activity, lastSync, putaway, transfer, setOrderStatus, syncNow }),
-    [stock, orders, activity, lastSync, putaway, transfer, setOrderStatus, syncNow],
+    () => ({ stock, orders, activity, lastSync, putaway, transfer, setOrderStatus, syncNow, slips, createSlip, updateSlip, directOuts, addDirectOut, setDirectOutBill }),
+    [stock, orders, activity, lastSync, putaway, transfer, setOrderStatus, syncNow, slips, createSlip, updateSlip, directOuts, addDirectOut, setDirectOutBill],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -113,6 +198,13 @@ export function useStore() {
   const s = useContext(Ctx);
   if (!s) throw new Error('useStore outside StoreProvider');
   return s;
+}
+
+/** Stock of the company picked at the top right (both companies share the racks). */
+export function useViewStock() {
+  const { stock } = useStore();
+  const { view } = useCompany();
+  return useMemo(() => (view === 'BOTH' ? stock : stock.filter((s) => productById(s.productId).company === view)), [stock, view]);
 }
 
 // ---------- selectors ----------

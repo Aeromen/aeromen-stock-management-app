@@ -3,16 +3,17 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
-import { Card, Chip, Empty, Row, Screen, SectionTitle, tap } from '@/components/ui';
+import { CompanySwitch } from '@/components/nav';
+import { Card, Chip, Empty, IconButton, Row, Screen, SectionTitle, tap, TopBar } from '@/components/ui';
 import { bins } from '@/data/mock';
 import { useAccess } from '@/lib/auth';
-import { binTotal, useStore } from '@/lib/store';
+import { binTotal, useViewStock } from '@/lib/store';
 import { fillColors, fillLabel, fillLevel, font, num, type FillLevel, useColors } from '@/theme';
 
 export default function Racks() {
   const c = useColors();
   const fill = fillColors(c);
-  const { stock } = useStore();
+  const stock = useViewStock();
   const { godowns } = useAccess();
   const [picked, setWh] = useState(godowns[0]?.id ?? '');
   const w = godowns.find((x) => x.id === picked) ?? godowns[0];
@@ -28,15 +29,13 @@ export default function Racks() {
 
   if (!w)
     return (
-      <Screen tabs>
+      <Screen header={<TopBar title="Stock" />}>
         <Empty icon="business-outline" title="No godown given to you" text="Ask your admin to add a godown to your account." />
       </Screen>
     );
 
   return (
-    <Screen tabs>
-      <Text style={[font.h1, { color: c.text, marginTop: 6 }]}>Rack map</Text>
-      <Text style={[font.body, { color: c.muted, marginTop: 4 }]}>Tap any rack to see what is inside</Text>
+    <Screen header={<TopBar title="Stock" subtitle="Tap a rack to see what is inside" right={<Row style={{ gap: 8 }}><IconButton icon="scan" onPress={() => router.push('/scan?mode=bin')} /><IconButton icon="search" onPress={() => router.push('/search')} /><CompanySwitch /></Row>} />}>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 18, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20 }}>
         {godowns.map((x) => (

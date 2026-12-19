@@ -16,7 +16,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { buzz, buzzError, Button, Field, IconButton, Row, tap } from '@/components/ui';
+import { buzz, buzzError, Button, Field, IconButton, Row, tap, useKeyboardHeight } from '@/components/ui';
 import { binById, findProduct, productById, productName, products, resolveBin, type Bin } from '@/data/mock';
 import type { Permission } from '@/lib/access';
 import { useAccess } from '@/lib/auth';
@@ -50,6 +50,7 @@ export default function Scan() {
   const [code, setCode] = useState('');
   const last = useRef<{ code: string; at: number }>({ code: '', at: 0 });
   const { putaway } = useStore();
+  const kb = useKeyboardHeight();
 
   const laser = useSharedValue(0);
   useEffect(() => {
@@ -185,7 +186,7 @@ export default function Scan() {
       )}
 
       {/* bottom sheet */}
-      <View style={[s.sheet, { paddingBottom: insets.bottom + 16 }]}>
+      <View style={[s.sheet, { bottom: kb, paddingBottom: (kb ? 12 : insets.bottom) + 16 }]}>
         <Row style={{ gap: 10, marginBottom: 12 }}>
           <Pressable onPress={() => setManual((v) => !v)} style={s.smallBtn}>
             <Ionicons name="keypad-outline" size={16} color={c.text} />

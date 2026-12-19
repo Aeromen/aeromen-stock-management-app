@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { UpdateBanner } from '@/components/update-banner';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { CompanyProvider } from '@/lib/company';
 import { StoreProvider } from '@/lib/store';
 import { ThemePrefProvider } from '@/lib/theme-pref';
 import { useColors } from '@/theme';
@@ -21,6 +22,7 @@ export default function RootLayout() {
         <ThemeProvider value={navTheme}>
           <ThemePrefProvider>
           <AuthProvider>
+            <CompanyProvider>
             <StoreProvider>
               <HideSplashWhenReady />
               <StatusBar style={c.dark ? 'light' : 'dark'} />
@@ -31,6 +33,7 @@ export default function RootLayout() {
               </Stack>
               <UpdateBanner />
             </StoreProvider>
+            </CompanyProvider>
           </AuthProvider>
           </ThemePrefProvider>
         </ThemeProvider>

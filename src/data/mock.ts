@@ -2,6 +2,8 @@
 // Products and Logic quantities are real: they come from the Logic ERP export in src/data/logic-stock.json
 // (made by scripts/import-logic-stock.py). Rack locations do not exist yet, so they are simulated here.
 
+import type { CompanyId } from '@/lib/company';
+
 import logic from './logic-stock.json';
 
 export type Product = {
@@ -20,6 +22,8 @@ export type Product = {
   godown: string;
   /** Rate from Logic. 0 when Logic has none. */
   mrp: number;
+  /** Which company's books the item is in. Demo: decided by article, until Logic sends it. */
+  company: CompanyId;
 };
 
 export type Warehouse = { id: string; name: string; short: string; racks: string[]; cols: number; capacity: number };
@@ -34,11 +38,20 @@ export type OrderLine = { productId: string; qty: number; rate: number };
 
 export type SalesOrder = {
   id: string;
+  company: CompanyId;
+  /** SO number from Logic, e.g. SO-5178. */
   number: string;
+  /** Number printed on the paper order form, e.g. 3166. */
+  orderNo: string;
   date: string;
   customer: string;
   city: string;
+  state: string;
   phone: string;
+  transport?: string;
+  agent?: string;
+  /** Note written on the order form, e.g. "With box". */
+  remark?: string;
   status: OrderStatus;
   picker?: string;
   lines: OrderLine[];
@@ -52,7 +65,7 @@ const rows = logic.items as LogicRow[];
 export const stockReport = { source: logic.source, period: logic.period, items: rows.length };
 
 const SLEEVE: Record<string, string> = { 'F/S': 'Full sleeve', 'H/S': 'Half sleeve', 'B/D': 'Button down', 'C/C': 'C/C' };
-const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL', '6XL'];
+export const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL', '6XL'];
 const title = (w: string) => w.charAt(0) + w.slice(1).toLowerCase();
 
 export const products: Product[] = rows.map((r) => ({
@@ -68,7 +81,15 @@ export const products: Product[] = rows.map((r) => ({
   sleeve: SLEEVE[r[8]] ?? '-',
   category: r[9] ? r[9].split(' ').map(title).join(' ') : 'Shirts',
   gender: 'Mens',
+  company: companyOfArticle(r[6] || r[1]),
 }));
+
+/** Demo split between the two companies, stable for each article. */
+function companyOfArticle(article: string): CompanyId {
+  let h = 0;
+  for (const ch of article) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return Math.abs(h) % 3 === 0 ? 'MAX' : 'AEROMEN';
+}
 const productMap = new Map(products.map((p) => [p.id, p]));
 
 /** Closing stock per item, as Logic ERP reports it. */
@@ -166,29 +187,39 @@ export const initialStock = buildStock();
 
 export const pickers = ['Ravi', 'Suresh', 'Imran', 'Deepak', 'Jagdish'];
 
-// Demo sales orders, built from items that really have stock.
-const plenty = products.filter((p) => erpQty[p.id] >= 12).sort((a, b) => erpQty[b.id] - erpQty[a.id]);
-const pid = (i: number) => plenty[i % plenty.length].id;
-const line = (i: number, qty: number, rate: number): OrderLine => ({ productId: pid(i), qty, rate });
+// Demo sales orders, built from items that really have stock in each company.
+const plentyOf = (co: CompanyId) =>
+  products.filter((p) => p.company === co && erpQty[p.id] >= 12).sort((a, b) => erpQty[b.id] - erpQty[a.id]);
+const plenty = { AEROMEN: plentyOf('AEROMEN'), MAX: plentyOf('MAX') };
+export const pid = (co: CompanyId, i: number) => plenty[co][i % plenty[co].length].id;
+const line = (co: CompanyId, i: number, qty: number, rate: number): OrderLine => ({ productId: pid(co, i), qty, rate });
 
 export const orders: SalesOrder[] = [
   {
-    id: 'o1', number: 'SO-24117', date: '10 Dec, 10:20', customer: 'Shree Ganesh Garments', city: 'Surat', phone: '+91 98250 •••••', status: 'new',
-    lines: [line(0, 24, 735), line(3, 12, 735), line(7, 18, 699)],
+    id: 'o1', company: 'AEROMEN', number: 'SO-24117', orderNo: '3170', date: '12 Dec 2026', customer: 'Shree Ganesh Garments', city: 'Surat', state: 'Gujarat', phone: '+91 98250 •••••', status: 'new',
+    transport: 'VRL Logistics', agent: 'Mahesh',
+    lines: [line('AEROMEN', 0, 24, 735), line('AEROMEN', 3, 12, 735), line('AEROMEN', 7, 18, 699)],
   },
   {
-    id: 'o2', number: 'SO-24118', date: '10 Dec, 09:05', customer: 'Royal Menswear', city: 'Indore', phone: '+91 99260 •••••', status: 'picking', picker: 'Ravi',
-    lines: [line(11, 10, 910), line(14, 10, 910), line(18, 6, 560)],
+    id: 'o5', company: 'MAX', number: 'SO-5178', orderNo: '3166', date: '01 Dec 2026', customer: 'Rangoli', city: 'Belpahar', state: 'Odisha', phone: '+91 94370 •••••', status: 'new',
+    remark: 'With box', agent: 'Direct',
+    lines: [line('MAX', 0, 6, 1065), line('MAX', 2, 4, 1250), line('MAX', 5, 6, 1130), line('MAX', 8, 3, 1375)],
   },
   {
-    id: 'o3', number: 'SO-24112', date: '09 Dec, 17:40', customer: 'Kapoor Textiles', city: 'Delhi', phone: '+91 98110 •••••', status: 'packed', picker: 'Suresh',
-    lines: [line(22, 10, 1050), line(25, 10, 1050)],
-    originalSlip: { [pid(22)]: 10, [pid(25)]: 8 },
+    id: 'o2', company: 'AEROMEN', number: 'SO-24118', orderNo: '3168', date: '10 Dec 2026', customer: 'Royal Menswear', city: 'Indore', state: 'Madhya Pradesh', phone: '+91 99260 •••••', status: 'picking', picker: 'Ravi',
+    transport: 'Shree Maruti Courier',
+    lines: [line('AEROMEN', 11, 10, 910), line('AEROMEN', 14, 10, 910), line('AEROMEN', 18, 6, 560)],
   },
   {
-    id: 'o4', number: 'SO-24109', date: '09 Dec, 12:15', customer: 'New Fashion Point', city: 'Pune', phone: '+91 97300 •••••', status: 'billed', picker: 'Imran',
-    lines: [line(30, 6, 735), line(33, 6, 735), line(36, 8, 840)],
-    originalSlip: { [pid(30)]: 6, [pid(33)]: 6, [pid(36)]: 8 },
+    id: 'o3', company: 'MAX', number: 'SO-5172', orderNo: '3159', date: '09 Dec 2026', customer: 'Kapoor Textiles', city: 'Delhi', state: 'Delhi', phone: '+91 98110 •••••', status: 'packed', picker: 'Suresh',
+    lines: [line('MAX', 12, 10, 1050), line('MAX', 15, 10, 1050)],
+    originalSlip: { [pid('MAX', 12)]: 10, [pid('MAX', 15)]: 8 },
+  },
+  {
+    id: 'o4', company: 'AEROMEN', number: 'SO-24109', orderNo: '3151', date: '08 Dec 2026', customer: 'K Ventures', city: 'Raipur', state: 'Chhattisgarh', phone: '+91 97300 •••••', status: 'billed', picker: 'Imran',
+    transport: 'Gati', remark: 'Rangoli',
+    lines: [line('AEROMEN', 30, 6, 1065), line('AEROMEN', 33, 6, 1250), line('AEROMEN', 36, 8, 1130)],
+    originalSlip: { [pid('AEROMEN', 30)]: 6, [pid('AEROMEN', 33)]: 6, [pid('AEROMEN', 36)]: 8 },
   },
 ];
 

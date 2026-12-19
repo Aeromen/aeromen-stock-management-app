@@ -1,15 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
-import { useEffect, type ComponentProps, type ReactNode } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
   type StyleProp,
   type TextInputProps,
   type ViewStyle,
@@ -31,23 +34,66 @@ export const lift = (c: Palette): ViewStyle => (c.dark ? {} : { boxShadow: `0 1p
 
 type ScreenProps = { children: ReactNode; scroll?: boolean; tabs?: boolean; padded?: boolean; header?: ReactNode };
 
+/** Height of the on-screen keyboard, 0 when it is closed. */
+export function useKeyboardHeight() {
+  const [h, setH] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setH(e.endCoordinates.height));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setH(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return h;
+}
+
+type Measurable = { measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => void };
+
 export function Screen({ children, scroll = true, tabs = false, padded = true, header }: ScreenProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const pad = padded ? 20 : 0;
+  const kb = useKeyboardHeight();
+  const ref = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+
+  // When the keyboard opens, make room under the page and scroll the box being typed in so it
+  // sits just above the keyboard. Only the screen on top listens.
+  useFocusEffect(
+    useCallback(() => {
+      if (!scroll) return;
+      const sub = Keyboard.addListener('keyboardDidShow', (e) => {
+        const input = TextInput.State.currentlyFocusedInput() as unknown as Measurable | null;
+        if (!input?.measureInWindow) return;
+        setTimeout(() => {
+          input.measureInWindow((_x, y, _w, h) => {
+            const overlap = y + h + 24 - e.endCoordinates.screenY;
+            if (overlap > 0) ref.current?.scrollTo({ y: offset.current + overlap, animated: true });
+          });
+        }, 80);
+      });
+      return () => sub.remove();
+    }, [scroll]),
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: insets.top + 8 }}>{header}</View>
       {scroll ? (
         <ScrollView
+          ref={ref}
           style={{ flex: 1 }}
-          contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: (tabs ? TAB_BAR_SPACE : 40) + insets.bottom }}
+          onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={32}
+          contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: (tabs ? TAB_BAR_SPACE : 40) + insets.bottom + kb }}
           showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled">
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag">
           {children}
         </ScrollView>
       ) : (
-        <View style={{ flex: 1, paddingHorizontal: pad }}>{children}</View>
+        <View style={{ flex: 1, paddingHorizontal: pad, paddingBottom: kb }}>{children}</View>
       )}
     </View>
   );

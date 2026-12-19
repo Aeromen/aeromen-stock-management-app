@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -76,7 +76,7 @@ export default function Assistant() {
       <View style={{ paddingTop: insets.top + 8 }}>
         <TopBar title="Ask Aeromen AI" subtitle="Answers from live rack data" />
       </View>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView ref={scroll} contentContainerStyle={{ padding: 20, paddingBottom: 20 }}>
           {msgs.map((m, i) => (
             <Animated.View key={i} entering={(m.from === 'me' ? FadeInUp : FadeInDown).duration(300)} style={{ alignItems: m.from === 'me' ? 'flex-end' : 'flex-start', marginBottom: 12 }}>

@@ -1,4 +1,4 @@
-import * as Updates from 'expo-updates';
+import type * as UpdatesModule from 'expo-updates';
 import { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
@@ -10,7 +10,21 @@ import { font, useColors } from '@/theme';
 // Over-the-air updates: when a new version is published with `eas update`, the phone downloads it in
 // the background and this banner offers a restart. It never restarts by itself, so nobody loses a
 // half-done scan. Does nothing in the development build.
+// Older test builds were made before expo-updates was added; there the banner simply does nothing.
+let Updates: typeof UpdatesModule | null = null;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  Updates = require('expo-updates');
+  if (!Updates?.isEnabled) Updates = null;
+} catch {
+  Updates = null;
+}
+
 export function UpdateBanner() {
+  return Updates ? <Banner u={Updates} /> : null;
+}
+
+function Banner({ u: Updates }: { u: typeof UpdatesModule }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { isUpdateAvailable, isUpdatePending, isDownloading } = Updates.useUpdates();
@@ -19,7 +33,7 @@ export function UpdateBanner() {
     if (Updates.isEnabled && isUpdateAvailable && !isUpdatePending && !isDownloading) {
       Updates.fetchUpdateAsync().catch(() => {});
     }
-  }, [isUpdateAvailable, isUpdatePending, isDownloading]);
+  }, [Updates, isUpdateAvailable, isUpdatePending, isDownloading]);
 
   if (!Updates.isEnabled || !isUpdatePending) return null;
   return (

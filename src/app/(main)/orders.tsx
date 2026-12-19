@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
-import { Badge, Card, Chip, Row, Screen } from '@/components/ui';
+import { CompanySwitch, CompanyTag } from '@/components/nav';
+import { Badge, Card, Chip, Row, Screen, TopBar } from '@/components/ui';
+import { useCompany } from '@/lib/company';
 import { statusMeta, type OrderStatus } from '@/data/mock';
 import { statusColor } from '@/lib/status';
 import { useStore } from '@/lib/store';
@@ -14,16 +16,15 @@ const FILTERS: (OrderStatus | 'all')[] = ['all', 'new', 'picking', 'packed', 'bi
 
 export default function Orders() {
   const c = useColors();
-  const { orders } = useStore();
+  const { inView } = useCompany();
+  const orders = useStore().orders.filter((o) => inView(o.company));
   const [f, setF] = useState<OrderStatus | 'all'>('all');
   const list = orders.filter((o) => f === 'all' || o.status === f);
 
   return (
-    <Screen tabs>
-      <Text style={[font.h1, { color: c.text, marginTop: 6 }]}>Sales orders</Text>
-      <Text style={[font.body, { color: c.muted, marginTop: 4 }]}>From Logic ERP · synced every 2 hours</Text>
+    <Screen header={<TopBar title="Sale order" subtitle="From Logic · updates every 30 min" right={<CompanySwitch />} />}>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 18, marginBottom: 8, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 4, marginBottom: 8, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20 }}>
         {FILTERS.map((x) => (
           <Chip
             key={x}
@@ -43,12 +44,15 @@ export default function Orders() {
           <Animated.View key={o.id} entering={FadeInDown.delay(i * 70).duration(450)}>
             <Card style={{ marginTop: 12 }} onPress={() => router.push({ pathname: '/order/[id]', params: { id: o.id } })}>
               <Row style={{ justifyContent: 'space-between' }}>
-                <Text style={[font.mono, { color: c.muted }]}>{o.number}</Text>
+                <Row style={{ gap: 8 }}>
+                  <Text style={[font.mono, { color: c.muted }]}>{o.number} · Order {o.orderNo}</Text>
+                  <CompanyTag company={o.company} />
+                </Row>
                 <Badge label={statusMeta[o.status].label} color={statusColor(c)[o.status]} />
               </Row>
               <Text style={[font.h3, { color: c.text, marginTop: 8 }]}>{o.customer}</Text>
               <Row style={{ gap: 14, marginTop: 6 }}>
-                <Meta icon="location-outline" text={o.city} />
+                <Meta icon="location-outline" text={`${o.city}, ${o.state}`} />
                 <Meta icon="cube-outline" text={`${pcs} pcs`} />
                 <Meta icon="cash-outline" text={inr(value)} />
               </Row>

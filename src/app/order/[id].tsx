@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 
+import { SizeGrid } from '@/components/size-grid';
 import { Badge, buzz, Button, Card, Chip, IconTile, Row, Screen, SectionTitle, TopBar } from '@/components/ui';
 import { binById, productById, productName, statusMeta } from '@/data/mock';
 import { useAccess, useAuth } from '@/lib/auth';
@@ -11,13 +12,15 @@ import { statusColor } from '@/lib/status';
 import { allocate, useStore } from '@/lib/store';
 import { font, inr, useColors } from '@/theme';
 
-const STEPS = ['Sales order', 'Rough slip', 'Picked', 'Slip matched', 'Bill sent'];
+const STEPS = ['Sale order', 'Packing slip', 'Packed', 'Slip matched', 'Bill sent'];
 
 export default function OrderScreen() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { orders, stock, setOrderStatus } = useStore();
+  const { orders, stock, slips, createSlip } = useStore();
+  const { user } = useAuth();
   const { users, roles } = useAuth();
+  const me = user?.name.split(' ')[0] ?? 'Manager';
   const { can } = useAccess();
   // Pickers are the active people whose role allows picking.
   const pickers = users
@@ -25,6 +28,7 @@ export default function OrderScreen() {
     .map((u) => u.name.split(' ')[0]!);
   const o = orders.find((x) => x.id === id) ?? orders[0];
   const [picker, setPicker] = useState(o.picker ?? '');
+  const slip = slips.find((x) => x.orderId === o.id);
   const [recon, setRecon] = useState<null | 'ok' | 'bad'>(o.status === 'billed' ? 'ok' : null);
 
   const step = { new: 1, picking: 2, packed: 3, billed: 5 }[o.status];
@@ -69,7 +73,60 @@ export default function OrderScreen() {
         </Card>
       </Row>
 
-      <SectionTitle title="Rough packing slip" action="Print" />
+      <SectionTitle title="Order form" />
+      <Card style={{ marginBottom: 10 }}>
+        <Row style={{ flexWrap: 'wrap', rowGap: 8 }}>
+          {[
+            ['Order no', o.orderNo],
+            ['Date', o.date],
+            ['Party', `${o.customer}, ${o.state}`],
+            ['Transport', o.transport ?? '-'],
+            ['Agent', o.agent ?? '-'],
+            ['Remark', o.remark ?? '-'],
+          ].map(([k, v]) => (
+            <View key={k} style={{ width: '50%', paddingRight: 8 }}>
+              <Text style={[font.small, { color: c.muted, fontSize: 12 }]}>{k}</Text>
+              <Text style={[font.body, { color: c.text, fontWeight: '600' }]} numberOfLines={1}>{v}</Text>
+            </View>
+          ))}
+        </Row>
+      </Card>
+      <SizeGrid lines={o.lines} />
+
+      {slip ? (
+        <Card style={{ marginTop: 14, backgroundColor: c.primarySoft, borderColor: 'transparent' }} onPress={() => router.push({ pathname: '/slip/[id]', params: { id: slip.id } })}>
+          <Row style={{ gap: 12 }}>
+            <IconTile icon="clipboard" color={c.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={[font.h3, { color: c.text }]}>Packing slip {slip.number}</Text>
+              <Text style={[font.small, { color: c.textSoft }]}>Given to {slip.assignedTo}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={c.muted} />
+          </Row>
+        </Card>
+      ) : o.status === 'new' && can('orders.assign') ? (
+        <>
+          <SectionTitle title="Make packing slip for" />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {pickers.map((p) => (
+              <Chip key={p} label={p} icon="person" active={picker === p} onPress={() => setPicker(p)} />
+            ))}
+          </ScrollView>
+          <Button
+            title={picker ? `Make slip and give to ${picker}` : 'Choose a person'}
+            icon="clipboard"
+            disabled={!picker}
+            style={{ marginTop: 16, height: 56 }}
+            onPress={() => {
+              const sid = createSlip(o.id, picker, me);
+              buzz();
+              router.push({ pathname: '/slip/[id]', params: { id: sid } });
+            }}
+          />
+        </>
+      ) : null}
+
+      <SectionTitle title="Where the items are" />
       {o.lines.map((l, i) => {
         const p = productById(l.productId);
         const { plan, short } = allocate(stock, l.productId, l.qty);
@@ -108,22 +165,6 @@ export default function OrderScreen() {
         <Ionicons name="sparkles" size={12} color={c.green} />
         <Text style={[font.small, { color: c.muted, fontSize: 12 }]}>Green racks become empty after this pick</Text>
       </Row>
-
-      {o.status === 'new' && can('orders.assign') && (
-        <>
-          <SectionTitle title="Assign picker" />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {pickers.map((p) => (
-              <Chip key={p} label={p} icon="person" active={picker === p} onPress={() => setPicker(p)} />
-            ))}
-          </ScrollView>
-          <Button title={picker ? `Send slip to ${picker}` : 'Choose a picker'} icon="send" disabled={!picker} style={{ marginTop: 16 }} onPress={() => { setOrderStatus(o.id, 'picking', picker); buzz(); }} />
-        </>
-      )}
-
-      {o.status === 'picking' && can('orders.pick') && (
-        <Button title="Mark as picked & packed" icon="cube" style={{ marginTop: 18 }} onPress={() => { setOrderStatus(o.id, 'packed'); buzz(); }} />
-      )}
 
       {(o.status === 'packed' || o.status === 'billed') && (
         <>

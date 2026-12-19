@@ -10,6 +10,8 @@ export type Permission =
   | 'stock.putaway'
   | 'stock.transfer'
   | 'stock.mismatch'
+  | 'stock.out'
+  | 'reports.view'
   | 'orders.view'
   | 'orders.assign'
   | 'orders.pick'
@@ -45,6 +47,8 @@ export const MODULES: ModuleDef[] = [
       { id: 'stock.view', label: 'See stock and racks', hint: 'Rack map, rack contents, find items' },
       { id: 'stock.putaway', label: 'Put away stock', hint: 'Scan pieces into a rack' },
       { id: 'stock.transfer', label: 'Move stock between racks', hint: 'Transfers and free-up-space moves' },
+      { id: 'stock.out', label: 'Take stock out without an order', hint: 'A customer takes a few pieces, bill made later' },
+      { id: 'reports.view', label: 'See reports', hint: 'Output report and dead stock' },
       { id: 'stock.mismatch', label: 'See Logic mismatches', hint: 'Items where the app and Logic differ' },
       { id: 'orders.view', label: 'See sales orders', hint: 'Orders tab and order details' },
       { id: 'orders.assign', label: 'Assign pickers', hint: 'Send a pick slip to a picker' },

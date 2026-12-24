@@ -8,8 +8,8 @@ import { DEFAULT_PICKER_RULE, outstanding, pickedPcs, slipPcs, type Category, ty
 import { SIZE_ORDER } from '@/data/mock';
 import { useAccess, usePickers } from '@/lib/auth';
 import type { CompanyId } from '@/lib/company';
-import { pickerLoad } from '@/lib/slip-plan';
-import { OVERDUE_DAYS, SLIP_MAX, SLIP_MIN, type ArticlePlan } from '@/lib/slip-rules';
+import { categoryOf, pickerLoad } from '@/lib/slip-plan';
+import { OVERDUE_DAYS, SLIP_MAX, type ArticlePlan } from '@/lib/slip-rules';
 import { useStore } from '@/lib/store';
 import { font, inr, useColors, type Palette } from '@/theme';
 
@@ -54,25 +54,6 @@ export function DueCard({ party, company }: { party: string; company: CompanyId 
           <Text style={[font.small, { color: b.days > OVERDUE_DAYS ? c.red : c.textSoft }]}>{inr(b.amount)} · {b.days} days</Text>
         </Row>
       ))}
-    </Card>
-  );
-}
-
-/** Pieces on the slip against the 36 to 54 rule. */
-export function PcsMeter({ pcs }: { pcs: number }) {
-  const c = useColors();
-  const ok = pcs >= SLIP_MIN && pcs <= SLIP_MAX;
-  return (
-    <Card>
-      <Row style={{ justifyContent: 'space-between', marginBottom: 10 }}>
-        <Text style={{ color: c.text, fontSize: 24, fontWeight: '700' }}>{pcs} pcs</Text>
-        <Badge label={ok ? 'Quantity OK' : `${SLIP_MIN - pcs} more needed`} color={ok ? c.green : c.red} />
-      </Row>
-      <Progress value={pcs / SLIP_MAX} color={ok ? c.green : c.red} height={10} />
-      <View style={{ height: 18, marginTop: 4 }}>
-        <Text style={[font.small, { position: 'absolute', left: `${(SLIP_MIN / SLIP_MAX) * 100 - 8}%`, color: c.muted, fontSize: 12 }]}>min {SLIP_MIN}</Text>
-        <Text style={[font.small, { position: 'absolute', right: 0, color: c.muted, fontSize: 12 }]}>max {SLIP_MAX}</Text>
-      </View>
     </Card>
   );
 }
@@ -127,30 +108,32 @@ export function ArticleRow({ a, onToggle }: { a: ArticlePlan; onToggle?: () => v
   );
 }
 
-/** Choose who picks. Someone without room for these pieces cannot be chosen. */
-export function PickerChips({ value, pcs, slipId, onChange }: { value?: string; pcs: number; slipId?: string; onChange: (name: string) => void }) {
+/** Choose who picks. Shows pieces in hand / given quantity for this party's category. Going over is allowed, but shown. */
+export function PickerChips({ value, party, pcs, slipId, onChange }: { value?: string; party: string; pcs: number; slipId?: string; onChange: (name: string) => void }) {
   const c = useColors();
   const pickers = usePickers();
-  const { slips, pickerRules } = useStore();
+  const { slips, partyRules, pickerRules } = useStore();
+  const category = categoryOf(partyRules, party);
   const others = slips.filter((s) => s.id !== slipId);
-  const info = pickers.map((name) => {
-    const load = pickerLoad(others, name);
-    const limit = (pickerRules[name] ?? DEFAULT_PICKER_RULE).limit;
-    return { name, load, limit, full: load + pcs > limit };
-  });
-  const full = info.filter((p) => p.full);
+  const info = pickers.map((name) => ({
+    name,
+    load: pickerLoad(others, name, partyRules, category),
+    limit: (pickerRules[name] ?? DEFAULT_PICKER_RULE)[category],
+  }));
+  const mine = info.find((p) => p.name === value);
   return (
     <>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         {info.map((p) => (
-          <View key={p.name} style={{ opacity: p.full && value !== p.name ? 0.45 : 1 }}>
-            <Chip label={`${p.name} · ${p.load}/${p.limit}`} icon="person" active={value === p.name} onPress={p.full ? undefined : () => onChange(p.name)} />
-          </View>
+          <Chip key={p.name} label={p.limit ? `${p.name} · ${p.load}/${p.limit}` : p.name} icon="person" active={value === p.name} onPress={() => onChange(p.name)} />
         ))}
       </ScrollView>
-      <Text style={[font.small, { color: c.muted, marginTop: 8, fontSize: 12 }]}>
-        Pieces in hand / limit.{full.length ? ` No room for ${pcs} more: ${full.map((p) => p.name).join(', ')}.` : ''}
-      </Text>
+      <Text style={[font.small, { color: c.muted, marginTop: 8, fontSize: 12 }]}>Category {category} pieces: in hand / given by the manager.</Text>
+      {mine && mine.load + pcs > mine.limit && (
+        <Text style={[font.small, { color: c.amber, marginTop: 4 }]}>
+          {mine.limit ? `${mine.name} goes ${mine.load + pcs - mine.limit} pcs over the given quantity.` : `${mine.name} is not given category ${category}.`}
+        </Text>
+      )}
     </>
   );
 }
@@ -174,19 +157,17 @@ export function SlipProgress({ slip }: { slip: PackingSlip }) {
 
 const REASONS = ['Payment pending', 'Wrong items or quantity', 'Party asked to wait', 'Other'];
 
-/** Approve or refuse. Over 120 days only the admin gets the buttons. */
+/** Approve or refuse. Only the admin gets the buttons. */
 export function DecideButtons({ slip, by, refusing, setRefusing }: { slip: PackingSlip; by: string; refusing: boolean; setRefusing: (v: boolean) => void }) {
   const c = useColors();
   const { can } = useAccess();
   const { decideSlip, partyRules } = useStore();
-  const late = outstanding(slip.party, slip.company).days > OVERDUE_DAYS;
-  const allowed = can(late ? 'slips.approve120' : 'slips.approve');
   const hold = partyRules[slip.party]?.hold;
-  if (!allowed) {
+  if (!can('slips.approve')) {
     return (
       <Row style={{ gap: 8, marginTop: 14 }}>
         <Ionicons name="lock-closed" size={16} color={c.muted} />
-        <Text style={[font.small, { color: c.textSoft, flex: 1 }]}>{late ? `Bills over ${OVERDUE_DAYS} days. Only the admin can approve.` : 'Waiting for the manager or admin to approve.'}</Text>
+        <Text style={[font.small, { color: c.textSoft, flex: 1 }]}>Waiting for the admin to approve.</Text>
       </Row>
     );
   }

@@ -29,10 +29,16 @@ export default function AutoSlip() {
   const [people, setPeople] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [ask, setAsk] = useState(false);
+  const [anyway, setAnyway] = useState(false);
+  const change = (fn: () => void) => {
+    setChosen({});
+    setPeople({});
+    fn();
+  };
 
   const { drafts, skipped } = useMemo(
-    () => planAuto({ orders, slips, stock, partyRules, pickerRules, pickers: only ? [only] : all, categories: cats, inView }),
-    [orders, slips, stock, partyRules, pickerRules, only, all, cats, inView],
+    () => planAuto({ orders, slips, stock, partyRules, pickerRules, pickers: only ? [only] : all, categories: cats, inView, anyway }),
+    [orders, slips, stock, partyRules, pickerRules, only, all, cats, inView, anyway],
   );
   if (!can('slips.make')) return <Redirect href="/home" />;
 
@@ -43,11 +49,15 @@ export default function AutoSlip() {
   const on = drafts.filter(isOn);
   const noL = on.filter((d) => d.plan.lMissing.length);
   const lateOn = on.filter(late);
-  // After hand changes, a picker can end up over the limit.
-  const over = all.filter((p) => {
-    const extra = on.filter((d) => pickerOf(d) === p).reduce((a, d) => a + d.plan.total, 0);
-    return extra > 0 && pickerLoad(slips, p) + extra > (pickerRules[p] ?? DEFAULT_PICKER_RULE).limit;
-  });
+  // After hand changes, a picker can end up over the given quantity. "Make anyway" allows it.
+  const over = anyway
+    ? []
+    : all.filter((p) =>
+        CATEGORIES.some((x) => {
+          const extra = on.filter((d) => d.category === x && pickerOf(d) === p).reduce((a, d) => a + d.plan.total, 0);
+          return extra > 0 && pickerLoad(slips, p, partyRules, x) + extra > (pickerRules[p] ?? DEFAULT_PICKER_RULE)[x];
+        }),
+      );
 
   function send() {
     setAsk(false);
@@ -57,8 +67,16 @@ export default function AutoSlip() {
   }
 
   return (
-    <Screen header={<TopBar title="Automatic slips" subtitle={`${SLIP_MIN} to ${SLIP_MAX} pcs each`} right={<CompanySwitch />} />}>
-      <Text style={[font.small, { color: c.muted, marginBottom: 8 }]}>Party category</Text>
+    <Screen header={<TopBar title="Automatic slips" subtitle="Check and confirm" right={<CompanySwitch />} />}>
+      <Text style={[font.small, { color: c.muted, marginBottom: 8 }]}>Pieces in one slip</Text>
+      <Row>
+        <Chip label={`${SLIP_MIN} to ${SLIP_MAX} pcs`} active={!anyway} onPress={() => change(() => setAnyway(false))} />
+        <Chip label="Make anyway" icon="flash" active={anyway} onPress={() => change(() => setAnyway(true))} />
+      </Row>
+      <Text style={[font.small, { color: c.textSoft, marginTop: 6 }]}>
+        {anyway ? 'Any quantity goes. Size and stock rules still apply.' : `A party with less than ${SLIP_MIN} pcs is not made.`}
+      </Text>
+      <Text style={[font.small, { color: c.muted, marginTop: 14, marginBottom: 8 }]}>Party category</Text>
       <Row>
         {CATEGORIES.map((x) => (
           <Chip key={x} label={`Category ${x}`} tone={categoryColor(c)[x]} active={cats.includes(x)} onPress={() => setCats((l) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]))} />
@@ -72,7 +90,7 @@ export default function AutoSlip() {
         ))}
       </ScrollView>
 
-      <SectionTitle title={`${drafts.length} slip${drafts.length === 1 ? '' : 's'} ready to make`} />
+      <SectionTitle title={`${drafts.length} slip${drafts.length === 1 ? '' : 's'} ready to make`} text="Tick the slips to send for approval" />
       {drafts.length === 0 && <Empty icon="clipboard-outline" title="No slip can be made" text="See the reasons below, or change the filters." />}
       {drafts.map((d) => {
         const isOpen = open === d.key;
@@ -103,12 +121,12 @@ export default function AutoSlip() {
                 <Text style={{ color: c.text, fontSize: 18, fontWeight: '700' }}>{d.plan.total} pcs</Text>
               </Row>
             </Pressable>
-            {late(d) && <Text style={[font.small, { color: c.red, marginTop: 8 }]}>Over {OVERDUE_DAYS} days. If you tick it, only the admin can approve.</Text>}
+            {late(d) && <Text style={[font.small, { color: c.red, marginTop: 8 }]}>Bills over {OVERDUE_DAYS} days. Tick it only if it should go.</Text>}
             {d.plan.lMissing.length > 0 && <Text style={[font.small, { color: c.red, marginTop: 8 }]}>L not in stock: {d.plan.lMissing.join(', ')}</Text>}
             <Pressable onPress={() => { tap(); setOpen(isOpen ? null : d.key); }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border }}>
               <Row style={{ gap: 6 }}>
                 <Ionicons name="person" size={15} color={p ? c.textSoft : c.red} />
-                <Text style={{ color: p ? c.text : c.red, fontWeight: '600' }}>{p ?? 'No picker has room'}</Text>
+                <Text style={{ color: p ? c.text : c.red, fontWeight: '600' }}>{p ?? 'No picker has quantity left'}</Text>
               </Row>
               <Row style={{ gap: 4 }}>
                 <Text style={[font.small, { color: c.primary, fontWeight: '600' }]}>{isOpen ? 'Close' : 'Items and picker'}</Text>
@@ -117,7 +135,7 @@ export default function AutoSlip() {
             </Pressable>
             {isOpen && (
               <View style={{ marginTop: 12 }}>
-                <PickerChips value={p} pcs={d.plan.total} onChange={(name) => setPeople((m) => ({ ...m, [d.key]: name }))} />
+                <PickerChips value={p} party={d.party} pcs={d.plan.total} onChange={(name) => setPeople((m) => ({ ...m, [d.key]: name }))} />
                 <View style={{ height: 8 }} />
                 {d.plan.articles.map((a) => (
                   <View key={a.name}>
@@ -131,7 +149,7 @@ export default function AutoSlip() {
         );
       })}
 
-      {over.length > 0 && <Text style={[font.small, { color: c.red, marginBottom: 10 }]}>Over the limit: {over.join(', ')}. Change the picker on one of the slips.</Text>}
+      {over.length > 0 && <Text style={[font.small, { color: c.red, marginBottom: 10 }]}>Over the given quantity: {over.join(', ')}. Change the picker on one of the slips.</Text>}
       {drafts.length > 0 && (
         <Button
           title={on.length ? `Confirm ${on.length} slip${on.length > 1 ? 's' : ''}` : 'Tick a slip'}
@@ -144,7 +162,7 @@ export default function AutoSlip() {
 
       {skipped.length > 0 && (
         <>
-          <SectionTitle title="Not made" />
+          <SectionTitle title="Not made" text="Why these parties have no slip" />
           <Card style={{ paddingVertical: 4 }}>
             {skipped.map((s, i) => (
               <View key={s.key}>
@@ -168,7 +186,7 @@ export default function AutoSlip() {
           <Text key={d.key} style={[font.body, { color: c.text, marginBottom: 10 }]}>{d.party}: L is not in stock for {d.plan.lMissing.join(', ')}.</Text>
         ))}
         {lateOn.map((d) => (
-          <Text key={`${d.key}-late`} style={[font.body, { color: c.text, marginBottom: 10 }]}>{d.party}: bills {d.dueDays} days old. The admin has to approve.</Text>
+          <Text key={`${d.key}-late`} style={[font.body, { color: c.text, marginBottom: 10 }]}>{d.party}: bills {d.dueDays} days old.</Text>
         ))}
         <Row style={{ marginBottom: 12 }}><Badge label={`${on.length} slips · ${on.reduce((a, d) => a + d.plan.total, 0)} pcs`} /></Row>
         <Button title="Yes, confirm" onPress={send} />

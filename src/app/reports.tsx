@@ -20,7 +20,7 @@ export default function Reports() {
   const c = useColors();
   const [tab, setTab] = useState<Tab>('output');
   return (
-    <Screen header={<TopBar title="Reports" right={<CompanySwitch />} />}>
+    <Screen header={<TopBar title="Reports" subtitle="Stock out, picker work, dead stock" right={<CompanySwitch />} />}>
       <Row style={{ backgroundColor: c.surface3, borderRadius: 16, padding: 4 }}>
         {TABS.map(({ id: t, label }) => (
           <Text
@@ -55,7 +55,7 @@ function OutputReport() {
         <Stat label="Bill pending" value={String(pending.length)} warn={pending.length > 0} />
       </Row>
 
-      <SectionTitle title="With packing slip" />
+      <SectionTitle title="With packing slip" text="Stock sent against orders" />
       <Card style={{ paddingVertical: 4 }}>
         {packed.length === 0 && <Text style={[font.small, { color: c.muted, paddingVertical: 12 }]}>Nothing packed yet.</Text>}
         {packed.map((s, i) => (
@@ -75,7 +75,7 @@ function OutputReport() {
         ))}
       </Card>
 
-      <SectionTitle title="Without order" />
+      <SectionTitle title="Without order" text="Stock taken by hand, no sale order" />
       {outs.length === 0 && <Empty icon="bag-handle-outline" title="Nothing taken out without an order" />}
       {pending.map((d) => (
         <PendingOut key={d.id} id={d.id} />

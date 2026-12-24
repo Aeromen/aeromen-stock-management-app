@@ -112,13 +112,13 @@ export default function SlipScreen() {
       )}
       <SlipProgress slip={s} />
 
-      <SectionTitle title="Items" action={inr(slipValue(s))} />
+      <SectionTitle title="Items" text="Pieces in this slip, size wise" action={inr(slipValue(s))} />
       <SizeGrid lines={s.lines} rates />
       {cancelled > 0 && <Text style={[font.small, { color: c.amber, marginTop: 10 }]}>{cancelled} ordered pcs not in stock, {s.status === 'rejected' ? 'pending again' : 'cancelled from the order'}.</Text>}
 
       {(s.status === 'assigned' || s.status === 'picking') && (
         <>
-          <SectionTitle title="Pick from these racks" />
+          <SectionTitle title="Pick from these racks" text="Rack number and how many to take" />
           <Card style={{ paddingVertical: 6 }}>
             {s.lines.map((l, i) => {
               const p = productById(l.productId);
@@ -165,8 +165,8 @@ export default function SlipScreen() {
 
       {(s.status === 'approval' || s.status === 'assigned' || s.status === 'picking') && can('orders.assign') && (
         <>
-          <SectionTitle title="Give this slip to" />
-          <PickerChips value={s.assignedTo} pcs={allPcs} slipId={s.id} onChange={(p) => updateSlip(s.id, { assignedTo: p })} />
+          <SectionTitle title="Give this slip to" text="Tap a name to change the picker" />
+          <PickerChips value={s.assignedTo} party={s.party} pcs={allPcs} slipId={s.id} onChange={(p) => updateSlip(s.id, { assignedTo: p })} />
         </>
       )}
 

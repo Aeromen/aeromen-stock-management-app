@@ -47,7 +47,7 @@ type Store = {
   transfer: (fromBin: string, toBin: string, items: Record<string, number>, user?: string) => void;
   syncNow: () => void;
   slips: PackingSlip[];
-  /** Makes slips from checked plans. They wait for the manager or admin before anyone picks. Returns the slip ids. */
+  /** Makes slips from checked plans. They wait for the admin before anyone picks. Returns the slip ids. */
   createSlips: (list: NewSlip[], by: string) => string[];
   /** Approve (goes to the picker) or refuse with a reason (the ordered pieces become pending again). */
   decideSlip: (id: string, ok: boolean, by: string, reason?: string) => void;

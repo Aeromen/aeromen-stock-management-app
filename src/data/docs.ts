@@ -35,13 +35,13 @@ export const seedPartyRules: Record<string, PartyRule> = {
   'Krishna Collection': { category: 'C', hold: true },
 };
 
-/** Which party categories a picker works on, and the most pieces the picker can have in hand. */
-export type PickerRule = { categories: Category[]; limit: number };
-export const DEFAULT_PICKER_RULE: PickerRule = { categories: ['A', 'B', 'C'], limit: 108 };
+/** Most pieces a picker can have in hand, per party category. 0 = does not pick that category. */
+export type PickerRule = Record<Category, number>;
+export const DEFAULT_PICKER_RULE: PickerRule = { A: 54, B: 54, C: 54 };
 export const seedPickerRules: Record<string, PickerRule> = {
-  Ravi: { categories: ['A'], limit: 180 },
-  Karan: { categories: ['A', 'B'], limit: 108 },
-  Salim: { categories: ['B', 'C'], limit: 126 },
+  Ravi: { A: 144, B: 0, C: 0 },
+  Karan: { A: 108, B: 54, C: 0 },
+  Salim: { A: 0, B: 126, C: 54 },
 };
 
 // ---------- outstanding (from Logic) ----------
@@ -139,7 +139,7 @@ const slipFrom = (id: string, number: string, orderId: string, ago: number, shar
     id, number, company: o.company, party: o.customer, city: o.city, state: o.state, transport: o.transport, remark: o.remark,
     assignedBy: 'Neha', date: dateText(at), confirmedAt: at, lines: slipLines(o.lines, from), from, cancels: [],
     picked: Object.fromEntries(o.lines.map((l) => [l.productId, Math.floor(l.qty * share)])),
-    ...(extra.status === 'approval' ? {} : { decidedBy: 'Vikram', decidedAt: at + HOUR / 2 }),
+    ...(extra.status === 'approval' ? {} : { decidedBy: 'Aeromen', decidedAt: at + HOUR / 2 }),
     ...extra,
   };
 };

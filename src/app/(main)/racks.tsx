@@ -139,7 +139,7 @@ export default function Racks() {
         </Row>
       </Card>
 
-      <SectionTitle title="Fullest racks" />
+      <SectionTitle title="Fullest racks" text="Racks with the most pieces" />
       {whBins
         .map((b) => ({ b, q: binTotal(stock, b.id) }))
         .sort((a, b) => b.q / b.b.capacity - a.q / a.b.capacity)

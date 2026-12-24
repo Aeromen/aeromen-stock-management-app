@@ -51,7 +51,7 @@ export default function BinScreen() {
         {can('stock.putaway') && <Button title="Put away" icon="add" style={{ flex: 1 }} onPress={() => router.push('/scan?mode=putaway')} />}
       </Row>
 
-      <SectionTitle title="Inside this rack" />
+      <SectionTitle title="Inside this rack" text="Items and pieces kept here" />
       {items.length === 0 && <Empty icon="cube-outline" title="Empty rack" text="Ready for new stock" />}
       {items.map((it, i) => {
         const elsewhere = locationsOf(stock, it.productId).filter((l) => l.binId !== bin.id);

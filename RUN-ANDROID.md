@@ -12,8 +12,8 @@ The app is built with Expo (SDK 58) and React Native. It is UI only for now. All
 
 | Email | Who | Use it to |
 | --- | --- | --- |
-| `manager@aeromen.in` | Vikram, warehouse manager | Approve slips, set party category and hold, picker work |
-| `neha@aeromen.in` | Neha, packing slip maker | Make manual and automatic slips |
+| `manager@aeromen.in` | Vikram, warehouse manager | Give pickers their pieces for A, B and C, set party category and hold |
+| `neha@aeromen.in` | Neha, packing slip maker | Make manual and automatic slips. Only the admin login approves them |
 | `ravi@aeromen.in`, `karan@aeromen.in`, `salim@aeromen.in` | Pickers | Pick a slip and mark it ready |
 
 Demo slips live in memory: closing the app fully starts the demo data again. To follow one slip through several

@@ -40,7 +40,7 @@ export default function ProductScreen() {
         </Row>
       </InkCard>
 
-      <SectionTitle title="Where it is" />
+      <SectionTitle title="Where it is" text="Racks that have this item" />
       {locs.map((l, i) => (
         <Animated.View key={l.binId} entering={FadeInDown.delay(i * 50)}>
           <Card style={{ marginBottom: 10 }} onPress={() => router.push({ pathname: '/bin/[id]', params: { id: l.binId } })}>

@@ -10,14 +10,18 @@ import { ALL_PERMISSIONS, seedRoles, seedUsers, type AppUser, type Permission, t
 const KEY = 'aeromen.auth.v1';
 
 /** Raise when seedUsers or built-in role permissions change, so phones with saved data get them once. */
-const VERSION = 2;
+const VERSION = 3;
+/** Taken away from managers in version 3: the maker makes slips, only the admin approves. */
+const NOT_FOR_MANAGERS: string[] = ['slips.approve', 'slips.approve120', 'slips.make'];
 
 /** Keep roles saved by an older app version up to date: add new built-in roles, give Owner every permission. */
 function upgradeRoles(saved: Role[], from: number): Role[] {
   const list = saved.map((r) => {
     if (r.system) return { ...r, permissions: ALL_PERMISSIONS };
     const seed = from < VERSION && seedRoles.find((x) => x.id === r.id);
-    return seed ? { ...r, permissions: [...new Set([...r.permissions, ...seed.permissions])] } : r;
+    if (!seed) return r;
+    const kept = r.id === 'manager' || r.id === 'ops-head' ? r.permissions.filter((p) => !NOT_FOR_MANAGERS.includes(p)) : r.permissions;
+    return { ...r, permissions: [...new Set([...kept, ...seed.permissions])] };
   });
   for (const seed of seedRoles) if (!list.some((r) => r.id === seed.id)) list.push(seed);
   return list;
@@ -128,7 +132,7 @@ export function useAccess() {
   }, [user, roles]);
 }
 
-/** Short names of the people who pick: active, may pick, and do not approve slips themselves. */
+/** Short names of the people who pick: active, may pick, and are not a manager or admin. */
 export function usePickers() {
   const { users, roles } = useAuth();
   return useMemo(
@@ -136,7 +140,7 @@ export function usePickers() {
       users
         .filter((u) => {
           const perms = roles.find((r) => r.id === u.roleId)?.permissions ?? [];
-          return u.active && perms.includes('orders.pick') && !perms.includes('slips.approve');
+          return u.active && perms.includes('orders.pick') && !perms.includes('parties.manage');
         })
         .map((u) => u.name.split(' ')[0]!),
     [users, roles],

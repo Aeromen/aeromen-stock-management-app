@@ -16,7 +16,6 @@ export type Permission =
   | 'orders.assign'
   | 'slips.make'
   | 'slips.approve'
-  | 'slips.approve120'
   | 'parties.manage'
   | 'orders.pick'
   | 'orders.pack'
@@ -56,9 +55,8 @@ export const MODULES: ModuleDef[] = [
       { id: 'stock.mismatch', label: 'See Logic mismatches', hint: 'Items where the app and Logic differ' },
       { id: 'orders.view', label: 'See sales orders', hint: 'Orders tab and order details' },
       { id: 'slips.make', label: 'Make packing slips', hint: 'Manual and automatic' },
-      { id: 'slips.approve', label: 'Approve packing slips', hint: 'Every slip needs this before picking' },
-      { id: 'slips.approve120', label: 'Approve parties over 120 days', hint: 'Outstanding older than 120 days. Admin only.' },
-      { id: 'parties.manage', label: 'Set party category, hold and picker work', hint: 'A, B, C, stop a party, picker limits' },
+      { id: 'slips.approve', label: 'Approve packing slips', hint: 'Admin only. Every slip needs this before picking.' },
+      { id: 'parties.manage', label: 'Set party category, hold and picker work', hint: 'A, B, C, stop a party, pieces per picker' },
       { id: 'orders.assign', label: 'Change the picker', hint: 'Give a slip to another person' },
       { id: 'orders.pick', label: 'Pick orders', hint: 'Use pick lists' },
       { id: 'orders.pack', label: 'Pack and check slips', hint: 'Mark packed, compare packing slips' },
@@ -112,7 +110,8 @@ export type AppUser = {
   active: boolean;
 };
 
-const dispatch = MODULES.find((m) => m.id === 'dispatch')!.permissions.map((p) => p.id).filter((p) => p !== 'slips.approve120');
+/** Manager: everything in the warehouse, but the maker makes the slips and the admin approves them. */
+const dispatch = MODULES.find((m) => m.id === 'dispatch')!.permissions.map((p) => p.id).filter((p) => p !== 'slips.approve' && p !== 'slips.make');
 
 // Starting roles. The admin can edit these or add more in Users and roles.
 export const seedRoles: Role[] = [

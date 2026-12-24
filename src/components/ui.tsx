@@ -230,11 +230,15 @@ export function Badge({ label, color }: { label: string; color?: string }) {
   );
 }
 
-export function SectionTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+/** `text` says in one short line what the section is for. */
+export function SectionTitle({ title, text, action, onAction }: { title: string; text?: string; action?: string; onAction?: () => void }) {
   const c = useColors();
   return (
     <View style={styles.section}>
-      <Text style={[font.h3, { color: c.text, fontSize: 17 }]}>{title}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={[font.h3, { color: c.text, fontSize: 17 }]}>{title}</Text>
+        {text ? <Text style={[font.small, { color: c.muted, marginTop: 2 }]}>{text}</Text> : null}
+      </View>
       {action ? (
         <Pressable onPress={onAction} hitSlop={10}>
           <Text style={[font.small, { color: c.textSoft, textDecorationLine: 'underline' }]}>{action}</Text>
@@ -366,7 +370,7 @@ const styles = StyleSheet.create({
   btn: { height: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, flexDirection: 'row' },
   chip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 36, borderRadius: radius.pill, borderWidth: 1, marginRight: 8 },
   badge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: radius.pill, alignSelf: 'flex-start' },
-  section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 12 },
+  section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 24, marginBottom: 12 },
   field: { flexDirection: 'row', alignItems: 'center', height: 52, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: 16 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 3, borderRadius: radius.pill },
 });

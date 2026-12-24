@@ -7,9 +7,11 @@ import { PendingOut } from '@/components/pending-out';
 import { BillForm, CategoryBadge, DecideButtons, DueText } from '@/components/slip-bits';
 import { Badge, Card, Empty, IconTile, Row, Screen, TopBar, type IconName } from '@/components/ui';
 import { pickedPcs, slipPcs, slipStatusMeta, type PackingSlip } from '@/data/docs';
-import { useAlerts } from '@/lib/alerts';
+import type { SalesOrder } from '@/data/mock';
+import { useAlerts, useNow } from '@/lib/alerts';
 import { useAccess, useAuth } from '@/lib/auth';
-import { OVERDUE_DAYS } from '@/lib/slip-rules';
+import { NO_SLIP_DAYS, OVERDUE_DAYS } from '@/lib/slip-rules';
+import { categoryOf } from '@/lib/slip-plan';
 import { slipColor } from '@/lib/status';
 import { timeAgo, useStore } from '@/lib/store';
 import { font, useColors } from '@/theme';
@@ -18,17 +20,18 @@ import { font, useColors } from '@/theme';
 export default function Alerts() {
   const c = useColors();
   const a = useAlerts();
-  const { can } = useAccess();
-  const total = a.count + (can('slips.approve120') ? 0 : a.overdue.length);
   return (
     <Screen header={<TopBar title="Alerts" subtitle={a.count ? `${a.count} waiting for you` : 'Nothing waiting'} />}>
-      {total === 0 && <Empty icon="checkmark-done" title="All done" text="New alerts come here." />}
+      {a.count === 0 && <Empty icon="checkmark-done" title="All done" text="New alerts come here." />}
 
-      <Group icon="warning" color={c.red} title={`Outstanding over ${OVERDUE_DAYS} days`} text={can('slips.approve120') ? 'Only you can approve these' : 'Waiting for the admin'} count={a.overdue.length}>
+      <Group icon="warning" color={c.red} title={`Outstanding over ${OVERDUE_DAYS} days`} text="Party has old bills. Approve only if OK." count={a.overdue.length}>
         {a.overdue.map((s) => <Approval key={s.id} s={s} />)}
       </Group>
       <Group icon="clipboard" color={c.primary} title="Approve packing slips" text="Picking starts after you approve" count={a.approve.length}>
         {a.approve.map((s) => <Approval key={s.id} s={s} />)}
+      </Group>
+      <Group icon="hourglass" color={c.red} title={`No packing slip for ${NO_SLIP_DAYS} days`} text="Order came, but the maker made no slip" count={a.noSlip.length}>
+        {a.noSlip.map((o) => <OldOrder key={o.id} o={o} />)}
       </Group>
       <Group icon="close-circle" color={c.red} title="Not approved" text="Make a new slip if needed" count={a.rejected.length}>
         {a.rejected.map((s) => <SlipCard key={s.id} s={s} note={`${s.decidedBy}: ${s.rejectReason}`} />)}
@@ -99,6 +102,28 @@ function Approval({ s }: { s: PackingSlip }) {
       </Text>
       <Text onPress={() => open(s)} suppressHighlighting style={[font.body, { color: c.primary, fontWeight: '600', paddingTop: 12 }]}>See items</Text>
       <DecideButtons slip={s} by={user?.name.split(' ')[0] ?? ''} refusing={refusing} setRefusing={setRefusing} />
+    </Card>
+  );
+}
+
+function OldOrder({ o }: { o: SalesOrder }) {
+  const c = useColors();
+  const { partyRules } = useStore();
+  const days = Math.floor((useNow() - o.at) / (24 * 3600e3));
+  return (
+    <Card style={{ marginBottom: 10 }} onPress={() => router.push({ pathname: '/order/[id]', params: { id: o.id } })}>
+      <Row style={{ gap: 8 }}>
+        <Text style={[font.mono, { color: c.muted }]}>{o.number}</Text>
+        <CompanyTag company={o.company} always />
+        <View style={{ flex: 1 }} />
+        <Text style={{ color: c.text, fontWeight: '700' }}>{o.lines.reduce((a, l) => a + l.qty, 0)} pcs</Text>
+      </Row>
+      <Row style={{ gap: 8, marginTop: 6 }}>
+        <CategoryBadge category={categoryOf(partyRules, o.customer)} />
+        <Text style={{ color: c.text, fontSize: 18, fontWeight: '700', flex: 1 }} numberOfLines={1}>{o.customer}</Text>
+        {partyRules[o.customer]?.hold && <Badge label="On hold" color={c.red} />}
+      </Row>
+      <Text style={[font.small, { color: c.red, fontWeight: '600', marginTop: 4 }]}>{days} days old · {o.date}</Text>
     </Card>
   );
 }

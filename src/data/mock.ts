@@ -44,6 +44,8 @@ export type SalesOrder = {
   /** Number printed on the paper order form, e.g. 3166. */
   orderNo: string;
   date: string;
+  /** Order date in ms, for the "no packing slip for 45 days" alert. */
+  at: number;
   customer: string;
   city: string;
   state: string;
@@ -213,7 +215,7 @@ const P: Record<string, PartyRef> = {
   krishna: { customer: 'Krishna Collection', city: 'Nagpur', state: 'Maharashtra', phone: '+91 97640 •••••' },
 };
 const so = (id: string, company: CompanyId, number: string, orderNo: string, ago: number, party: keyof typeof P, lines: OrderLine[][], extra: Partial<SalesOrder> = {}): SalesOrder => ({
-  id, company, number, orderNo, date: daysAgo(ago), ...P[party], status: 'new', lines: lines.flat(), ...extra,
+  id, company, number, orderNo, date: daysAgo(ago), at: Date.now() - ago * 24 * 3600e3, ...P[party], status: 'new', lines: lines.flat(), ...extra,
 });
 
 // Demo sales orders, newest first, on real items. Each pending one shows a packing slip rule.
@@ -227,6 +229,8 @@ export const orders: SalesOrder[] = [
   so('o9', 'AEROMEN', 'SO-24121', '3174', 6, 'kv', [
     art('2972 B F/S LINING', 910, { M: 6, L: 6, XL: 6 }), art('P437 B F/S LINING', 875, { M: 6, L: 6, XL: 6 }),
     art('2978 A F/S CHECKS', 690, { S: 2, M: 4, L: 4 }), art('PW255 F/S WHITE', 560, { M: 6, L: 6, XL: 6 }),
+    // Bulk order, but only M and XXL are in stock.
+    art('2978 B F/S CHECKS', 690, { M: 3, L: 3, XL: 3, XXL: 3 }),
   ]),
   // CORE short by a few: stays pending.
   so('o5', 'MAX', 'SO-5178', '3166', 12, 'rangoli', [
@@ -240,8 +244,10 @@ export const orders: SalesOrder[] = [
   ]),
   // Under 36 pieces.
   so('o8', 'AEROMEN', 'SO-24123', '3176', 4, 'nfp', [art('3035 H B/D CHECKS', 780, { M: 6, L: 6, XL: 6 })]),
+  // No packing slip for more than 45 days. The first one ordered no S-M, M-L or L-XL, so it can go as it is.
+  so('o29', 'AEROMEN', 'SO-24058', '3094', 52, 'nfp', [art('S339 A F/S PLAIN', 735, { M: 4, XL: 4, XXL: 4 })]),
   // Party on hold.
-  so('o10', 'AEROMEN', 'SO-24124', '3177', 3, 'krishna', [art('3074 E F/S LINING', 840, { M: 12, L: 12, XL: 12 })]),
+  so('o10', 'AEROMEN', 'SO-24066', '3101', 48, 'krishna', [art('3074 E F/S LINING', 840, { M: 12, L: 12, XL: 12 })]),
 
   // Orders that already have a packing slip (see seedSlips).
   so('o24', 'AEROMEN', 'SO-24115', '3169', 10, 'ganesh', [art('P1283 D F/S CORE', 735, { M: 15, L: 15, XL: 15 })]),

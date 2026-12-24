@@ -27,7 +27,7 @@ export default function Home() {
   const { user } = useAuth();
   const { can } = useAccess();
   const alerts = useAlerts();
-  const overdue = can('slips.approve120') ? alerts.overdue.length : 0;
+  const overdue = alerts.overdue.length;
   const toApprove = alerts.approve.length + overdue;
   const { inView } = useCompany();
   const { stock, activity, orders, slips, directOuts, lastSync } = useStore();
@@ -172,7 +172,7 @@ export default function Home() {
 
       {places.length > 0 && (
         <>
-          <SectionTitle title="Quick actions" />
+          <SectionTitle title="Quick actions" text="Tap to start work" />
           <Card style={{ paddingVertical: 8, paddingHorizontal: 6 }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {places.map((p) => (
@@ -203,7 +203,7 @@ export default function Home() {
 
       {can('stock.transfer') && hints.length > 0 && (
         <>
-          <SectionTitle title="Free up space" action={`${hints.length} racks`} onAction={() => router.push('/racks')} />
+          <SectionTitle title="Free up space" text="Racks that can be joined into one" action={`${hints.length} racks`} onAction={() => router.push('/racks')} />
           <Card style={{ paddingVertical: 4 }}>
             <Text style={[font.small, { color: c.muted, paddingVertical: 10 }]}>
               Move a few loose pieces to where the same item already sits, and these racks become empty.
@@ -233,7 +233,7 @@ export default function Home() {
         </>
       )}
 
-      <SectionTitle title="Recent work" />
+      <SectionTitle title="Recent work" text="What was done last" />
       <Card style={{ paddingVertical: 4 }}>
         {activity.slice(0, 5).map((a, i) => (
           <View key={a.id}>

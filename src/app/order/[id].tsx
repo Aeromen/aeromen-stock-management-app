@@ -70,7 +70,7 @@ export default function OrderScreen() {
         </Card>
       </Row>
 
-      <SectionTitle title="Order form" />
+      <SectionTitle title="Order form" text="What the party ordered, size wise" />
       <Card style={{ marginBottom: 10 }}>
         <Row style={{ flexWrap: 'wrap', rowGap: 8 }}>
           {[
@@ -119,7 +119,7 @@ export default function OrderScreen() {
         />
       )}
 
-      <SectionTitle title="Where the items are" />
+      <SectionTitle title="Where the items are" text="Racks that have these items" />
       {o.lines.map((l, i) => {
         const p = productById(l.productId);
         const { plan, short } = allocate(stock, l.productId, l.qty);

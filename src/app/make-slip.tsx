@@ -5,13 +5,13 @@ import { Pressable, Text, View } from 'react-native';
 
 import { CompanySwitch, CompanyTag } from '@/components/nav';
 import { Sheet } from '@/components/sheet';
-import { ArticleRow, CategoryBadge, DueCard, DueText, PcsMeter, PickerChips } from '@/components/slip-bits';
+import { ArticleRow, CategoryBadge, DueCard, DueText, PickerChips } from '@/components/slip-bits';
 import { Badge, buzz, Button, Card, Divider, Empty, Field, Row, Screen, SectionTitle, tap, TopBar } from '@/components/ui';
 import { outstanding } from '@/data/docs';
 import { useAccess, useAuth } from '@/lib/auth';
 import { companyById, useCompany, type CompanyId } from '@/lib/company';
 import { freeStock, isOverdue, pendingMap, pendingPcs, wantsOf } from '@/lib/slip-plan';
-import { planSlip, SLIP_MIN } from '@/lib/slip-rules';
+import { planSlip } from '@/lib/slip-rules';
 import { useStore } from '@/lib/store';
 import { font, inr, useColors } from '@/theme';
 
@@ -46,7 +46,7 @@ export default function MakeSlip() {
         icon="warning"
         color={c.red}
         title={`Bills ${due?.days} days old`}
-        text={`${choice?.party} owes ${inr(due?.amount ?? 0)}. You can make the slip, but the admin has to approve it before picking starts.`}>
+        text={`${choice?.party} owes ${inr(due?.amount ?? 0)}. You can make the slip, but the admin will see this before approving.`}>
         <Button title="Continue" onPress={() => setWarn(false)} />
         <Button
           title="Choose another party"
@@ -123,7 +123,7 @@ function Build({ choice: { party, company }, onChange }: { choice: Choice; onCha
     const left = pendingMap(orders, slips);
     const mine = orders.filter((o) => o.customer === party && o.company === company && pendingPcs(o, left) > 0);
     const free = freeStock(stock, slips);
-    return { mine, left, plan: planSlip(wantsOf(mine.filter((o) => !skipOrders.has(o.id)), left), (id) => free.get(id) ?? 0, off) };
+    return { mine, left, plan: planSlip(wantsOf(mine.filter((o) => !skipOrders.has(o.id)), left), (id) => free.get(id) ?? 0, null, off) };
   }, [orders, slips, stock, party, company, skipOrders, off]);
   const flip = (set: Set<string>, k: string) => {
     const n = new Set(set);
@@ -153,7 +153,7 @@ function Build({ choice: { party, company }, onChange }: { choice: Choice; onCha
       {rule?.hold && <Text style={[font.body, { color: c.red, marginTop: 12 }]}>This party is on hold. No packing slip can be made.</Text>}
       <DueCard party={party} company={company} />
 
-      <SectionTitle title="Pending orders" />
+      <SectionTitle title="Pending orders" text="Tick the orders to send" />
       <Card style={{ paddingVertical: 4 }}>
         {mine.length === 0 && <Text style={[font.small, { color: c.muted, paddingVertical: 12 }]}>Nothing pending for this party.</Text>}
         {mine.map((o, i) => {
@@ -182,9 +182,8 @@ function Build({ choice: { party, company }, onChange }: { choice: Choice; onCha
         })}
       </Card>
 
-      <SectionTitle title="What can go" />
-      <PcsMeter pcs={plan.total} />
-      <Card style={{ marginTop: 12, paddingVertical: 4 }}>
+      <SectionTitle title={`${plan.total} pcs can go`} text="Any quantity is OK. Only the size and stock rules apply." />
+      <Card style={{ paddingVertical: 4 }}>
         {plan.articles.map((a, i) => (
           <View key={a.name}>
             {i > 0 && <Divider />}
@@ -194,18 +193,18 @@ function Build({ choice: { party, company }, onChange }: { choice: Choice; onCha
         {plan.articles.length === 0 && <Text style={[font.small, { color: c.muted, paddingVertical: 12 }]}>Choose an order above.</Text>}
       </Card>
 
-      <SectionTitle title="Picker" />
-      <PickerChips value={picker} pcs={plan.total} onChange={setPicker} />
+      <SectionTitle title="Picker" text="Who will pick these pieces" />
+      <PickerChips value={picker} party={party} pcs={plan.total} onChange={setPicker} />
 
       <Button
-        title={plan.check !== 'ok' ? `Minimum ${SLIP_MIN} pcs needed` : picker ? 'Confirm slip' : 'Choose a picker'}
+        title={plan.check !== 'ok' ? 'Nothing to send' : picker ? 'Confirm slip' : 'Choose a picker'}
         icon="checkmark-circle"
         disabled={!ready}
         style={{ marginTop: 22, height: 58 }}
         onPress={() => (plan.lMissing.length ? setAsk(true) : send())}
       />
       <Text style={[font.small, { color: c.muted, textAlign: 'center', marginTop: 10 }]}>
-        {isOverdue(party, company) ? 'Goes to the admin for approval.' : 'Goes to the manager or admin for approval.'}
+        Goes to the admin for approval.
       </Text>
 
       <Sheet open={ask} onClose={() => setAsk(false)} icon="alert-circle" color={c.red} title="Send without L size?" text={`L was ordered but is not in stock for: ${plan.lMissing.join(', ')}.`}>

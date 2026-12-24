@@ -36,7 +36,7 @@ export default function Output() {
 
       {list.length > 0 && (
         <>
-          <SectionTitle title={mine.length ? 'Slips for you' : 'Slips not done'} />
+          <SectionTitle title={mine.length ? 'Slips for you' : 'Slips not done'} text="Open a slip and pick the pieces" />
           {list.map((s) => (
             <Card key={s.id} style={{ marginBottom: 10 }} onPress={() => router.push({ pathname: '/slip/[id]', params: { id: s.id } })}>
               <Row style={{ gap: 12 }}>
@@ -57,7 +57,7 @@ export default function Output() {
 
       {pending.length > 0 && (
         <>
-          <SectionTitle title="Taken out, bill pending" />
+          <SectionTitle title="Taken out, bill pending" text="Stock went out, bill is not made yet" />
           {pending.map((d) => (
             <PendingOut key={d.id} id={d.id} />
           ))}

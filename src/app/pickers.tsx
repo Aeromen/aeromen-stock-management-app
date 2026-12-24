@@ -4,8 +4,8 @@ import { Text, View } from 'react-native';
 
 import { CompanySwitch } from '@/components/nav';
 import { PickerReport } from '@/components/picker-report';
-import { categoryColor } from '@/components/slip-bits';
-import { Card, Chip, Empty, IconButton, Progress, Row, Screen, TopBar } from '@/components/ui';
+import { CategoryBadge } from '@/components/slip-bits';
+import { Card, Chip, Empty, IconButton, Row, Screen, TopBar } from '@/components/ui';
 import { CATEGORIES, DEFAULT_PICKER_RULE } from '@/data/docs';
 import { useAccess, usePickers } from '@/lib/auth';
 import { pickerLoad } from '@/lib/slip-plan';
@@ -14,17 +14,17 @@ import { font, useColors } from '@/theme';
 
 const STEP = 18;
 
-/** Manager and admin: which category each picker works on, how many pieces, and how the work is going. */
+/** Manager and admin: how many pieces of each category a picker gets, and how the work is going. */
 export default function Pickers() {
   const c = useColors();
   const { can } = useAccess();
   const pickers = usePickers();
-  const { slips, pickerRules, setPickerRule } = useStore();
+  const { slips, partyRules, pickerRules, setPickerRule } = useStore();
   const [tab, setTab] = useState<'work' | 'rules'>('work');
   if (!can('parties.manage')) return <Redirect href="/home" />;
 
   return (
-    <Screen header={<TopBar title="Pickers" right={<CompanySwitch />} />}>
+    <Screen header={<TopBar title="Pickers" subtitle="Give and check work" right={<CompanySwitch />} />}>
       <Row>
         <Chip label="Work done" icon="bar-chart" active={tab === 'work'} onPress={() => setTab('work')} />
         <Chip label="Who picks what" icon="options" active={tab === 'rules'} onPress={() => setTab('rules')} />
@@ -33,37 +33,28 @@ export default function Pickers() {
         <PickerReport />
       ) : (
         <>
-          <Text style={[font.small, { color: c.muted, marginTop: 14 }]}>Automatic slips follow this. Tap A, B or C to give or remove that category.</Text>
+          <Text style={[font.small, { color: c.muted, marginTop: 14 }]}>Most pieces a picker can have at a time, for A, B and C parties.</Text>
           {pickers.length === 0 && <Empty icon="people-outline" title="No pickers yet" text="Add people with the Picker role in Users and roles." />}
           {pickers.map((name) => {
             const rule = pickerRules[name] ?? DEFAULT_PICKER_RULE;
-            const load = pickerLoad(slips, name);
-            const set = (limit: number) => setPickerRule(name, { ...rule, limit });
             return (
               <Card key={name} style={{ marginTop: 12 }}>
                 <Text style={{ color: c.text, fontSize: 18, fontWeight: '700' }}>{name}</Text>
-                <Text style={[font.small, { color: c.muted, marginTop: 12, marginBottom: 8 }]}>Party category</Text>
-                <Row>
-                  {CATEGORIES.map((x) => (
-                    <Chip
-                      key={x}
-                      label={`   ${x}   `}
-                      tone={categoryColor(c)[x]}
-                      active={rule.categories.includes(x)}
-                      onPress={() => setPickerRule(name, { ...rule, categories: rule.categories.includes(x) ? rule.categories.filter((y) => y !== x) : [...rule.categories, x] })}
-                    />
-                  ))}
-                </Row>
-                <Row style={{ marginTop: 16, gap: 12 }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[font.small, { color: c.muted }]}>Most pieces at a time</Text>
-                    <Text style={{ color: c.text, fontSize: 22, fontWeight: '700' }}>{rule.limit} pcs</Text>
-                  </View>
-                  <IconButton label={`Lower the limit of ${name}`} icon="remove" onPress={() => set(Math.max(STEP * 2, rule.limit - STEP))} />
-                  <IconButton label={`Raise the limit of ${name}`} icon="add" onPress={() => set(rule.limit + STEP)} />
-                </Row>
-                <View style={{ marginTop: 12 }}><Progress value={load / rule.limit} color={load > rule.limit ? c.red : c.teal} /></View>
-                <Text style={[font.small, { color: load > rule.limit ? c.red : c.textSoft, marginTop: 6 }]}>{load} pcs in hand now</Text>
+                {CATEGORIES.map((x) => {
+                  const load = pickerLoad(slips, name, partyRules, x);
+                  const set = (n: number) => setPickerRule(name, { ...rule, [x]: Math.max(0, n) });
+                  return (
+                    <Row key={x} style={{ marginTop: 14, gap: 12 }}>
+                      <CategoryBadge category={x} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: rule[x] ? c.text : c.muted, fontSize: 18, fontWeight: '700' }}>{rule[x] ? `${rule[x]} pcs` : 'Not given'}</Text>
+                        {(rule[x] > 0 || load > 0) && <Text style={[font.small, { color: load > rule[x] ? c.red : c.textSoft }]}>{load} in hand now</Text>}
+                      </View>
+                      <IconButton label={`Less category ${x} for ${name}`} icon="remove" onPress={() => set(rule[x] - STEP)} />
+                      <IconButton label={`More category ${x} for ${name}`} icon="add" onPress={() => set(rule[x] + STEP)} />
+                    </Row>
+                  );
+                })}
               </Card>
             );
           })}

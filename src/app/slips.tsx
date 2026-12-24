@@ -39,12 +39,12 @@ export default function Slips() {
     <Screen header={<TopBar title="Packing slip" subtitle="Made from sale orders" right={<CompanySwitch />} />}>
       {can('slips.make') && (
         <Row style={{ gap: 12, marginBottom: 16 }}>
-          <Make icon="create" color={c.primary} title="Manual" text="Choose the party" onPress={() => router.push('/make-slip')} />
-          <Make icon="flash" color={c.teal} title="Automatic" text="A, B, C parties" onPress={() => router.push('/auto-slip')} />
+          <Make icon="create" color={c.primary} title="Manual" text="You choose, any pcs" onPress={() => router.push('/make-slip')} />
+          <Make icon="flash" color={c.teal} title="Automatic" text="App makes, 36 to 54" onPress={() => router.push('/auto-slip')} />
         </Row>
       )}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, marginBottom: 4 }} contentContainerStyle={{ paddingHorizontal: 20 }}>
-        {can('orders.pick') && !can('slips.approve') && <Chip label={label('For me', 'mine')} icon="person" active={f === 'mine'} onPress={() => setF('mine')} />}
+        {can('orders.pick') && !can('parties.manage') && <Chip label={label('For me', 'mine')} icon="person" active={f === 'mine'} onPress={() => setF('mine')} />}
         <Chip label={label('All', 'all')} active={f === 'all'} onPress={() => setF('all')} />
         <Chip label={label('Approval', 'approval')} active={f === 'approval'} onPress={() => setF('approval')} />
         <Chip label={label('Picking', 'picking')} active={f === 'picking'} onPress={() => setF('picking')} />

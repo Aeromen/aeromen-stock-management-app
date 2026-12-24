@@ -7,5 +7,5 @@ export function statusColor(c: Palette): Record<OrderStatus, string> {
 }
 
 export function slipColor(c: Palette): Record<SlipStatus, string> {
-  return { assigned: c.indigo, picking: c.amber, packed: c.teal, billed: c.green };
+  return { approval: c.primary, rejected: c.red, assigned: c.indigo, picking: c.amber, packed: c.teal, billed: c.green };
 }

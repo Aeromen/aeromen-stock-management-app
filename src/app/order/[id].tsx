@@ -1,14 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 
 import { SizeGrid } from '@/components/size-grid';
-import { Badge, buzz, Button, Card, Chip, IconTile, Row, Screen, SectionTitle, TopBar } from '@/components/ui';
+import { Badge, buzz, Button, Card, IconTile, Row, Screen, SectionTitle, TopBar } from '@/components/ui';
+import { slipStatusMeta } from '@/data/docs';
 import { binById, productById, productName, statusMeta } from '@/data/mock';
-import { useAccess, useAuth } from '@/lib/auth';
+import { useAccess } from '@/lib/auth';
 import { statusColor } from '@/lib/status';
+import { pendingMap, pendingPcs } from '@/lib/slip-plan';
 import { allocate, useStore } from '@/lib/store';
 import { font, inr, useColors } from '@/theme';
 
@@ -17,18 +19,13 @@ const STEPS = ['Sale order', 'Packing slip', 'Packed', 'Slip matched', 'Bill sen
 export default function OrderScreen() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { orders, stock, slips, createSlip } = useStore();
-  const { user } = useAuth();
-  const { users, roles } = useAuth();
-  const me = user?.name.split(' ')[0] ?? 'Manager';
+  const { orders, stock, slips } = useStore();
   const { can } = useAccess();
-  // Pickers are the active people whose role allows picking.
-  const pickers = users
-    .filter((u) => u.active && roles.find((r) => r.id === u.roleId)?.permissions.includes('orders.pick'))
-    .map((u) => u.name.split(' ')[0]!);
   const o = orders.find((x) => x.id === id) ?? orders[0];
-  const [picker, setPicker] = useState(o.picker ?? '');
-  const slip = slips.find((x) => x.orderId === o.id);
+  const mySlips = slips.filter((x) => x.from.some((f) => f.orderId === o.id));
+  const left = pendingMap(orders, slips);
+  const pending = pendingPcs(o, left);
+  const cancelled = slips.filter((x) => x.status !== 'rejected').flatMap((x) => x.cancels).filter((x) => x.orderId === o.id).reduce((a, x) => a + x.qty, 0);
   const [recon, setRecon] = useState<null | 'ok' | 'bad'>(o.status === 'billed' ? 'ok' : null);
 
   const step = { new: 1, picking: 2, packed: 3, billed: 5 }[o.status];
@@ -93,38 +90,34 @@ export default function OrderScreen() {
       </Card>
       <SizeGrid lines={o.lines} />
 
-      {slip ? (
-        <Card style={{ marginTop: 14, backgroundColor: c.primarySoft, borderColor: 'transparent' }} onPress={() => router.push({ pathname: '/slip/[id]', params: { id: slip.id } })}>
+      {(pending < pcs || cancelled > 0) && (
+        <Row style={{ gap: 8, marginTop: 12 }}>
+          <Badge label={`${pcs - pending - cancelled} on slips`} color={c.teal} />
+          {pending > 0 && <Badge label={`${pending} pending`} color={c.amber} />}
+          {cancelled > 0 && <Badge label={`${cancelled} cancelled, not in stock`} color={c.red} />}
+        </Row>
+      )}
+
+      {mySlips.map((slip) => (
+        <Card key={slip.id} style={{ marginTop: 14, backgroundColor: c.primarySoft, borderColor: 'transparent' }} onPress={() => router.push({ pathname: '/slip/[id]', params: { id: slip.id } })}>
           <Row style={{ gap: 12 }}>
             <IconTile icon="clipboard" color={c.primary} />
             <View style={{ flex: 1 }}>
               <Text style={[font.h3, { color: c.text }]}>Packing slip {slip.number}</Text>
-              <Text style={[font.small, { color: c.textSoft }]}>Given to {slip.assignedTo}</Text>
+              <Text style={[font.small, { color: c.textSoft }]}>{slipStatusMeta[slip.status].label} · {slip.assignedTo}</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={c.muted} />
           </Row>
         </Card>
-      ) : o.status === 'new' && can('orders.assign') ? (
-        <>
-          <SectionTitle title="Make packing slip for" />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {pickers.map((p) => (
-              <Chip key={p} label={p} icon="person" active={picker === p} onPress={() => setPicker(p)} />
-            ))}
-          </ScrollView>
-          <Button
-            title={picker ? `Make slip and give to ${picker}` : 'Choose a person'}
-            icon="clipboard"
-            disabled={!picker}
-            style={{ marginTop: 16, height: 56 }}
-            onPress={() => {
-              const sid = createSlip(o.id, picker, me);
-              buzz();
-              router.push({ pathname: '/slip/[id]', params: { id: sid } });
-            }}
-          />
-        </>
-      ) : null}
+      ))}
+      {pending > 0 && can('slips.make') && (
+        <Button
+          title="Make packing slip"
+          icon="clipboard"
+          style={{ marginTop: 16, height: 56 }}
+          onPress={() => router.push({ pathname: '/make-slip', params: { party: o.customer, company: o.company } })}
+        />
+      )}
 
       <SectionTitle title="Where the items are" />
       {o.lines.map((l, i) => {

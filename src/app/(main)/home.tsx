@@ -3,9 +3,10 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
-import { CompanySwitch, MenuButton, tone, usePlaces } from '@/components/nav';
+import { AlertBell, CompanySwitch, MenuButton, tone, usePlaces } from '@/components/nav';
 import { Badge, Card, Divider, IconTile, InkCard, Ring, Row, Screen, SectionTitle, tap, type IconName } from '@/components/ui';
 import { bins, productById, productName, warehouses } from '@/data/mock';
+import { useAlerts } from '@/lib/alerts';
 import { useAccess, useAuth } from '@/lib/auth';
 import { useCompany } from '@/lib/company';
 import { binTotal, consolidationHints, timeAgo, totals, useStore, type ActivityType } from '@/lib/store';
@@ -24,13 +25,14 @@ const ACT: Record<ActivityType, { icon: IconName; tone: keyof Palette }> = {
 export default function Home() {
   const c = useColors();
   const { user } = useAuth();
-  const { role, can } = useAccess();
+  const { can } = useAccess();
+  const alerts = useAlerts();
+  const overdue = can('slips.approve120') ? alerts.overdue.length : 0;
+  const toApprove = alerts.approve.length + overdue;
   const { inView } = useCompany();
   const { stock, activity, orders, slips, directOuts, lastSync } = useStore();
   const places = usePlaces();
   const first = user?.name.split(' ')[0] ?? '';
-  const hour = new Date().getHours();
-  const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   const t = totals(stock);
   const hints = consolidationHints(stock);
@@ -53,11 +55,25 @@ export default function Home() {
       <Row style={{ gap: 12, marginTop: 4 }}>
         <MenuButton />
         <View style={{ flex: 1 }}>
-          <Text style={[font.h3, { color: c.text }]} numberOfLines={1}>{greet}, {first}</Text>
-          <Text style={[font.small, { color: c.muted }]} numberOfLines={1}>{role?.name}</Text>
+          <Text style={[font.small, { color: c.muted }]}>Hello</Text>
+          <Text style={[font.h3, { color: c.text }]} numberOfLines={1}>{first}</Text>
         </View>
+        <AlertBell />
         <CompanySwitch />
       </Row>
+
+      {toApprove > 0 && (
+        <Card style={{ marginTop: 18, backgroundColor: c.primary }} onPress={() => router.push('/alerts')}>
+          <Row style={{ gap: 14 }}>
+            <Ionicons name="clipboard" size={30} color="#fff" />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700' }}>{toApprove} packing slip{toApprove > 1 ? 's' : ''} to approve</Text>
+              {overdue > 0 && <Text style={{ color: '#fff', fontSize: 14 }}>{overdue} with bills over 120 days</Text>}
+            </View>
+            <Ionicons name="chevron-forward" size={26} color="#fff" />
+          </Row>
+        </Card>
+      )}
 
       {mySlips.length > 0 && (
         <Animated.View entering={FadeInDown.duration(350)}>

@@ -1,13 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { CompanyTag } from '@/components/nav';
 import { ScanSheet, type ScanResult } from '@/components/scan-sheet';
+import { Sheet } from '@/components/sheet';
 import { SizeGrid } from '@/components/size-grid';
-import { Badge, buzz, Button, Card, Chip, Empty, Row, Screen, SectionTitle, Stepper, TopBar } from '@/components/ui';
-import { slipPcs, slipStatusMeta, slipValue } from '@/data/docs';
+import { BillForm, DecideButtons, DueCard, PickerChips, SlipProgress } from '@/components/slip-bits';
+import { Badge, buzz, Button, Card, Empty, IconTile, Row, Screen, SectionTitle, Stepper, tap, TopBar } from '@/components/ui';
+import { slipOrderIds, slipPcs, slipStatusMeta, slipValue } from '@/data/docs';
 import { binById, findProduct, orders, productById, productName } from '@/data/mock';
 import { useAccess, useAuth } from '@/lib/auth';
 import { companyById } from '@/lib/company';
@@ -18,24 +20,31 @@ import { font, inr, useColors } from '@/theme';
 export default function SlipScreen() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { slips, stock, updateSlip } = useStore();
-  const { user, users, roles } = useAuth();
+  const { slips, stock, updateSlip, setPicked, packSlip } = useStore();
+  const { user } = useAuth();
   const { can } = useAccess();
   const s = slips.find((x) => x.id === id);
   const [cartons, setCartons] = useState(s?.cartons ?? 1);
   const [scanning, setScanning] = useState(false);
-  const [scanned, setScanned] = useState<Record<string, number>>({});
+  const [refusing, setRefusing] = useState(false);
+  const [askShort, setAskShort] = useState(false);
   if (!s) return <Screen header={<TopBar title="Packing slip" />}><Empty icon="help" title="Slip not found" /></Screen>;
 
   const me = user?.name.split(' ')[0] ?? '';
   const mine = s.assignedTo === me;
-  const order = orders.find((o) => o.id === s.orderId);
-  const pickers = users
-    .filter((u) => u.active && roles.find((r) => r.id === u.roleId)?.permissions.includes('orders.pick'))
-    .map((u) => u.name.split(' ')[0]!);
+  const mySlipOrders = slipOrderIds(s).map((x) => orders.find((o) => o.id === x)!);
+  const order = mySlipOrders[0];
+  const scanned = s.picked;
   const canWork = mine || can('orders.assign');
   const scannedPcs = Object.values(scanned).reduce((a, b) => a + b, 0);
   const allPcs = slipPcs(s);
+  const cancelled = s.cancels.reduce((a, x) => a + x.qty, 0);
+  const lines = s.lines;
+  const pack = () => {
+    setAskShort(false);
+    packSlip(s.id, me, cartons);
+    buzz();
+  };
 
   // Each scanned piece is checked against the slip, so a wrong size or item is caught before packing.
   function onCode(code: string): ScanResult {
@@ -45,7 +54,7 @@ export default function SlipScreen() {
     if (!line) return { ok: false, text: `${productName(p)} is not on this slip` };
     const have = scanned[p.id] ?? 0;
     if (have >= line.qty) return { ok: false, text: `Already have all ${line.qty} of ${p.name} ${p.size}` };
-    setScanned((x) => ({ ...x, [p.id]: have + 1 }));
+    setPicked(s!.id, p.id, have + 1);
     return { ok: true, text: `+1 ${productName(p)}` };
   }
 
@@ -69,7 +78,7 @@ export default function SlipScreen() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 }}>
           <Info label="Slip no" value={s.number} />
           <Info label="Date" value={s.date} />
-          <Info label="Sale order" value={order ? `${order.number} (${order.orderNo})` : '-'} onPress={order ? () => router.push({ pathname: '/order/[id]', params: { id: order.id } }) : undefined} />
+          <Info label="Sale order" value={mySlipOrders.map((o) => o.number).join(', ') || '-'} onPress={order ? () => router.push({ pathname: '/order/[id]', params: { id: order.id } }) : undefined} />
           <Info label="Sale invoice" value={s.invoiceNo ?? 'Not yet'} />
           <Info label="Transport" value={s.transport ?? '-'} />
           <Info label="Remark" value={s.remark ?? '-'} />
@@ -80,14 +89,32 @@ export default function SlipScreen() {
       <Card style={{ marginTop: 12, backgroundColor: c.primarySoft, borderColor: 'transparent' }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 }}>
           <Info label="Picker" value={s.assignedTo} strong />
-          <Info label="Given by" value={s.assignedBy} />
+          <Info label="Made by" value={s.assignedBy} />
+          <Info label="Approved by" value={s.status === 'approval' ? 'Waiting' : s.status === 'rejected' ? 'Not approved' : (s.decidedBy ?? '-')} />
           <Info label="Packed by" value={s.packedBy ?? '-'} />
           <Info label="Cartons" value={s.cartons ? String(s.cartons) : '-'} />
         </View>
       </Card>
 
+      <DueCard party={s.party} company={s.company} />
+
+      {s.status === 'approval' && <DecideButtons slip={s} by={me} refusing={refusing} setRefusing={setRefusing} />}
+      {s.status === 'rejected' && (
+        <Card style={{ marginTop: 12 }}>
+          <Row style={{ gap: 12 }}>
+            <IconTile icon="close" color={c.red} />
+            <View style={{ flex: 1 }}>
+              <Text style={[font.h3, { color: c.red }]}>Not approved by {s.decidedBy}</Text>
+              <Text style={[font.small, { color: c.textSoft }]}>{s.rejectReason}. The pieces are pending again.</Text>
+            </View>
+          </Row>
+        </Card>
+      )}
+      <SlipProgress slip={s} />
+
       <SectionTitle title="Items" action={inr(slipValue(s))} />
       <SizeGrid lines={s.lines} rates />
+      {cancelled > 0 && <Text style={[font.small, { color: c.amber, marginTop: 10 }]}>{cancelled} ordered pcs not in stock, {s.status === 'rejected' ? 'pending again' : 'cancelled from the order'}.</Text>}
 
       {(s.status === 'assigned' || s.status === 'picking') && (
         <>
@@ -101,9 +128,22 @@ export default function SlipScreen() {
                   <Row style={{ justifyContent: 'space-between' }}>
                     <Text style={[font.body, { color: c.text, fontWeight: '600', flex: 1 }]} numberOfLines={1}>{p.name} · {p.size}</Text>
                     {s.status === 'picking' ? (
-                      <Text style={{ color: (scanned[l.productId] ?? 0) >= l.qty ? c.green : c.text, fontSize: 17, fontWeight: '700' }}>
-                        {scanned[l.productId] ?? 0}/{l.qty}
-                      </Text>
+                      <Pressable
+                        disabled={!canWork}
+                        hitSlop={8}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: (scanned[l.productId] ?? 0) >= l.qty }}
+                        accessibilityLabel={`${p.name} ${p.size}, all ${l.qty} picked`}
+                        onPress={() => {
+                          tap();
+                          setPicked(s.id, l.productId, (scanned[l.productId] ?? 0) >= l.qty ? 0 : l.qty);
+                        }}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Text style={{ color: (scanned[l.productId] ?? 0) >= l.qty ? c.green : c.text, fontSize: 17, fontWeight: '700' }}>
+                          {scanned[l.productId] ?? 0}/{l.qty}
+                        </Text>
+                        <Ionicons name={(scanned[l.productId] ?? 0) >= l.qty ? 'checkmark-circle' : 'ellipse-outline'} size={28} color={(scanned[l.productId] ?? 0) >= l.qty ? c.green : c.muted} />
+                      </Pressable>
                     ) : (
                       <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>×{l.qty}</Text>
                     )}
@@ -123,14 +163,10 @@ export default function SlipScreen() {
         </>
       )}
 
-      {(s.status === 'assigned' || s.status === 'picking') && can('orders.assign') && (
+      {(s.status === 'approval' || s.status === 'assigned' || s.status === 'picking') && can('orders.assign') && (
         <>
           <SectionTitle title="Give this slip to" />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {pickers.map((p) => (
-              <Chip key={p} label={p} icon="person" active={s.assignedTo === p} onPress={() => updateSlip(s.id, { assignedTo: p })} />
-            ))}
-          </ScrollView>
+          <PickerChips value={s.assignedTo} pcs={allPcs} slipId={s.id} onChange={(p) => updateSlip(s.id, { assignedTo: p })} />
         </>
       )}
 
@@ -165,7 +201,15 @@ export default function SlipScreen() {
             <Stepper value={cartons} max={50} onChange={setCartons} />
             <Text style={[font.small, { color: c.muted, flex: 1 }]}>Count the boxes after packing</Text>
           </Row>
-          <Button title="All packed" icon="cube" style={{ marginTop: 18, height: 58 }} onPress={() => { updateSlip(s.id, { status: 'packed', packedBy: me, cartons }); buzz(); }} />
+          <Button title="Slip is ready" icon="cube" disabled={!scannedPcs || cartons < 1} style={{ marginTop: 18, height: 58 }} onPress={() => (scannedPcs < allPcs ? setAskShort(true) : pack())} />
+          {!scannedPcs && <Text style={[font.small, { color: c.muted, textAlign: 'center', marginTop: 8 }]}>Scan the pieces, or tap the circle when an item is fully picked.</Text>}
+          <Sheet open={askShort} onClose={() => setAskShort(false)} icon="alert-circle" color={c.red} title={`${allPcs - scannedPcs} pcs not picked`} text="CORE items stay pending. Other items will be cancelled from the order.">
+            {lines.filter((l) => (scanned[l.productId] ?? 0) < l.qty).map((l) => (
+              <Text key={l.productId} style={[font.body, { color: c.text, marginBottom: 8 }]}>{productName(productById(l.productId))}: {scanned[l.productId] ?? 0} of {l.qty}</Text>
+            ))}
+            <Button title="Keep picking" style={{ marginTop: 8 }} onPress={() => setAskShort(false)} />
+            <Button title={`Ready with ${scannedPcs} pcs`} variant="ghost" style={{ marginTop: 10 }} onPress={pack} />
+          </Sheet>
         </>
       )}
 
@@ -173,15 +217,16 @@ export default function SlipScreen() {
         <Card style={{ marginTop: 18 }}>
           <Row style={{ gap: 12 }}>
             <Ionicons name="time" size={26} color={c.amber} />
-            <Text style={[font.body, { color: c.text, flex: 1 }]}>Packed. Waiting for the office to make the sale bill in Logic.</Text>
+            <Text style={[font.body, { color: c.text, flex: 1 }]}>Ready. Waiting for the sale bill from Logic.</Text>
           </Row>
+          {can('bills.send') && <BillForm s={s} />}
         </Card>
       )}
       {s.status === 'billed' && (
         <Card style={{ marginTop: 18 }} onPress={() => router.push('/bills')}>
           <Row style={{ gap: 12 }}>
             <Ionicons name="checkmark-circle" size={26} color={c.green} />
-            <Text style={[font.body, { color: c.text, flex: 1 }]}>Sale bill {s.invoiceNo} made and sent to the party.</Text>
+            <Text style={[font.body, { color: c.text, flex: 1 }]}>Sale bill {s.invoiceNo} made.</Text>
             <Ionicons name="chevron-forward" size={18} color={c.muted} />
           </Row>
         </Card>

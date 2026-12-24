@@ -4,14 +4,15 @@ import { Text, View } from 'react-native';
 
 import { CompanySwitch, CompanyTag } from '@/components/nav';
 import { Card, Empty, Field, Row, Screen, TopBar } from '@/components/ui';
-import { bills } from '@/data/docs';
 import { useCompany } from '@/lib/company';
+import { useStore } from '@/lib/store';
 import { font, inr, useColors } from '@/theme';
 
 // Sale bills are made in Logic. The app reads them and shows whether they reached the party.
 export default function Bills() {
   const c = useColors();
   const { inView } = useCompany();
+  const { bills } = useStore();
   const [q, setQ] = useState('');
   const t = q.trim().toLowerCase();
   const list = bills.filter((b) => inView(b.company) && (!t || b.party.toLowerCase().includes(t) || b.number.toLowerCase().includes(t)));

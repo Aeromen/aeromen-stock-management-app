@@ -9,9 +9,16 @@ import { ALL_PERMISSIONS, seedRoles, seedUsers, type AppUser, type Permission, t
 // users and roles come from the server.
 const KEY = 'aeromen.auth.v1';
 
+/** Raise when seedUsers or built-in role permissions change, so phones with saved data get them once. */
+const VERSION = 2;
+
 /** Keep roles saved by an older app version up to date: add new built-in roles, give Owner every permission. */
-function upgradeRoles(saved: Role[]): Role[] {
-  const list = saved.map((r) => (r.system ? { ...r, permissions: ALL_PERMISSIONS } : r));
+function upgradeRoles(saved: Role[], from: number): Role[] {
+  const list = saved.map((r) => {
+    if (r.system) return { ...r, permissions: ALL_PERMISSIONS };
+    const seed = from < VERSION && seedRoles.find((x) => x.id === r.id);
+    return seed ? { ...r, permissions: [...new Set([...r.permissions, ...seed.permissions])] } : r;
+  });
   for (const seed of seedRoles) if (!list.some((r) => r.id === seed.id)) list.push(seed);
   return list;
 }
@@ -47,9 +54,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     AsyncStorage.getItem(KEY)
       .then((raw) => {
         if (!raw) return;
-        const d = JSON.parse(raw) as { users?: AppUser[]; roles?: Role[]; userId?: string | null };
-        if (Array.isArray(d.users) && d.users.length) setUsers(d.users);
-        if (Array.isArray(d.roles) && d.roles.length) setRoles(upgradeRoles(d.roles));
+        const d = JSON.parse(raw) as { users?: AppUser[]; roles?: Role[]; userId?: string | null; version?: number };
+        const from = d.version ?? 1;
+        if (Array.isArray(d.users) && d.users.length) {
+          const saved = d.users;
+          setUsers(from < VERSION ? [...saved, ...seedUsers.filter((x) => !saved.some((u) => u.id === x.id))] : saved);
+        }
+        if (Array.isArray(d.roles) && d.roles.length) setRoles(upgradeRoles(d.roles, from));
         if (d.userId) setUserId(d.userId);
       })
       .catch(() => {})
@@ -57,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (ready) AsyncStorage.setItem(KEY, JSON.stringify({ users, roles, userId })).catch(() => {});
+    if (ready) AsyncStorage.setItem(KEY, JSON.stringify({ users, roles, userId, version: VERSION })).catch(() => {});
   }, [ready, users, roles, userId]);
 
   const signIn = useCallback(
@@ -115,6 +126,21 @@ export function useAccess() {
       canAny: (...ps: Permission[]) => ps.some((p) => perms.has(p)),
     };
   }, [user, roles]);
+}
+
+/** Short names of the people who pick: active, may pick, and do not approve slips themselves. */
+export function usePickers() {
+  const { users, roles } = useAuth();
+  return useMemo(
+    () =>
+      users
+        .filter((u) => {
+          const perms = roles.find((r) => r.id === u.roleId)?.permissions ?? [];
+          return u.active && perms.includes('orders.pick') && !perms.includes('slips.approve');
+        })
+        .map((u) => u.name.split(' ')[0]!),
+    [users, roles],
+  );
 }
 
 export const godownLabel = (u: AppUser) =>

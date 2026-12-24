@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton, IconTile, lift, tap, type IconName } from '@/components/ui';
 import type { Permission } from '@/lib/access';
+import { useAlerts } from '@/lib/alerts';
 import { useAccess, useAuth } from '@/lib/auth';
 import { COMPANIES, useCompany, VIEWS, type CompanyView } from '@/lib/company';
 import { useThemePref } from '@/lib/theme-pref';
@@ -19,11 +20,12 @@ export const PLACES: Place[] = [
   { label: 'Input', hint: 'Put stock on a rack', icon: 'arrow-down-circle', tone: 'green', href: '/scan?mode=putaway', perms: ['stock.putaway'] },
   { label: 'Output', hint: 'Take stock out', icon: 'arrow-up-circle', tone: 'primary', href: '/output', perms: ['orders.pick', 'orders.pack', 'stock.out'] },
   { label: 'Transfer', hint: 'Move to another rack', icon: 'swap-horizontal', tone: 'teal', href: '/transfer', perms: ['stock.transfer'] },
-  { label: 'Packing slip', hint: 'Slips to pick and pack', icon: 'clipboard', tone: 'amber', href: '/slips', perms: ['orders.view'] },
+  { label: 'Packing slip', hint: 'Slips to pick and pack', icon: 'clipboard', tone: 'amber', href: '/slips', perms: ['orders.view', 'slips.make'] },
   { label: 'Sale bill', hint: 'Bills from Logic', icon: 'receipt', tone: 'indigo', href: '/bills', perms: ['orders.view', 'bills.send'] },
   { label: 'Stock', hint: 'Racks and items', icon: 'grid', tone: 'teal', href: '/racks', perms: ['stock.view'] },
-  { label: 'Party', hint: 'Search a party name', icon: 'people', tone: 'indigo', href: '/parties', perms: ['orders.view'] },
-  { label: 'Reports', hint: 'Output, dead stock', icon: 'bar-chart', tone: 'red', href: '/reports', perms: ['reports.view'] },
+  { label: 'Party', hint: 'Category, hold, outstanding', icon: 'people', tone: 'indigo', href: '/parties', perms: ['orders.view'] },
+  { label: 'Pickers', hint: 'Work given and done', icon: 'walk', tone: 'green', href: '/pickers', perms: ['parties.manage'] },
+  { label: 'Reports', hint: 'Output, pickers, dead stock', icon: 'bar-chart', tone: 'red', href: '/reports', perms: ['reports.view'] },
   { label: 'Sale order', hint: 'Orders from Logic', icon: 'document-text', tone: 'amber', href: '/orders', perms: ['orders.view'] },
 ];
 
@@ -45,6 +47,22 @@ export function MenuButton() {
   );
 }
 
+/** Bell with the number of alerts waiting. */
+export function AlertBell() {
+  const c = useColors();
+  const n = useAlerts().count;
+  return (
+    <View>
+      <IconButton label={`Alerts, ${n} waiting`} icon="notifications" onPress={() => router.push('/alerts')} />
+      {n > 0 && (
+        <View pointerEvents="none" style={{ position: 'absolute', top: -5, right: -5, minWidth: 21, height: 21, borderRadius: 11, paddingHorizontal: 5, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{n > 99 ? '99+' : n}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -53,6 +71,7 @@ function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { role } = useAccess();
   const { setPref } = useThemePref();
   const places = usePlaces();
+  const alerts = useAlerts().count;
   const go = (href: Href) => {
     tap();
     onClose();
@@ -75,6 +94,7 @@ function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
             </View>
             <ScrollView contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 12 }}>
               <MenuItem go={go} icon="home" color={c.textSoft} label="Home" href="/home" active={path === '/home'} />
+              <MenuItem go={go} icon="notifications" color={c.red} label="Alerts" hint={alerts ? `${alerts} waiting for you` : 'Nothing waiting'} href="/alerts" active={path === '/alerts'} />
               {places.map((p) => (
                 <MenuItem go={go} key={p.label} icon={p.icon} color={tone(c, p.tone)} label={p.label} hint={p.hint} href={p.href} active={path === String(p.href).split('?')[0]} />
               ))}
@@ -182,10 +202,10 @@ export function CompanySwitch() {
 }
 
 /** Small tag showing which company a document belongs to; hidden when only one company is shown. */
-export function CompanyTag({ company }: { company: 'AEROMEN' | 'MAX' }) {
+export function CompanyTag({ company, always }: { company: 'AEROMEN' | 'MAX'; always?: boolean }) {
   const c = useColors();
   const { view } = useCompany();
-  if (view !== 'BOTH') return null;
+  if (view !== 'BOTH' && !always) return null;
   const co = COMPANIES.find((x) => x.id === company)!;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: c.surface2, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 }}>

@@ -9,7 +9,7 @@ import { timeAgo, useStore } from '@/lib/store';
 import { font, useColors } from '@/theme';
 
 /** A stock-out waiting for its bill. The office can type the Logic bill number to close it. */
-export function PendingOut({ id }: { id: string }) {
+export function PendingOut({ id, showCompany }: { id: string; showCompany?: boolean }) {
   const c = useColors();
   const { can } = useAccess();
   const { directOuts, setDirectOutBill } = useStore();
@@ -23,7 +23,7 @@ export function PendingOut({ id }: { id: string }) {
       <Row style={{ justifyContent: 'space-between' }}>
         <Row style={{ gap: 8 }}>
           <Text style={[font.mono, { color: c.muted }]}>{d.number}</Text>
-          <CompanyTag company={d.company} />
+          <CompanyTag company={d.company} always={showCompany} />
         </Row>
         <Badge label={late ? 'Bill late' : 'Bill pending'} color={late ? c.red : c.amber} />
       </Row>

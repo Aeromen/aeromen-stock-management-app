@@ -119,10 +119,12 @@ export function TopBar({ title, subtitle, back = true, right }: { title: string;
   );
 }
 
-export function IconButton({ icon, onPress, tint, size = 42, badge }: { icon: IconName; onPress?: () => void; tint?: string; size?: number; badge?: boolean }) {
+export function IconButton({ icon, onPress, tint, size = 42, badge, label }: { label?: string; icon: IconName; onPress?: () => void; tint?: string; size?: number; badge?: boolean }) {
   const c = useColors();
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
       onPress={() => {
         tap();
         onPress?.();

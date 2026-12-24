@@ -14,6 +14,10 @@ export type Permission =
   | 'reports.view'
   | 'orders.view'
   | 'orders.assign'
+  | 'slips.make'
+  | 'slips.approve'
+  | 'slips.approve120'
+  | 'parties.manage'
   | 'orders.pick'
   | 'orders.pack'
   | 'bills.send'
@@ -51,7 +55,11 @@ export const MODULES: ModuleDef[] = [
       { id: 'reports.view', label: 'See reports', hint: 'Output report and dead stock' },
       { id: 'stock.mismatch', label: 'See Logic mismatches', hint: 'Items where the app and Logic differ' },
       { id: 'orders.view', label: 'See sales orders', hint: 'Orders tab and order details' },
-      { id: 'orders.assign', label: 'Assign pickers', hint: 'Send a pick slip to a picker' },
+      { id: 'slips.make', label: 'Make packing slips', hint: 'Manual and automatic' },
+      { id: 'slips.approve', label: 'Approve packing slips', hint: 'Every slip needs this before picking' },
+      { id: 'slips.approve120', label: 'Approve parties over 120 days', hint: 'Outstanding older than 120 days. Admin only.' },
+      { id: 'parties.manage', label: 'Set party category, hold and picker work', hint: 'A, B, C, stop a party, picker limits' },
+      { id: 'orders.assign', label: 'Change the picker', hint: 'Give a slip to another person' },
       { id: 'orders.pick', label: 'Pick orders', hint: 'Use pick lists' },
       { id: 'orders.pack', label: 'Pack and check slips', hint: 'Mark packed, compare packing slips' },
       { id: 'bills.send', label: 'Send bills', hint: 'WhatsApp and email bills to parties' },
@@ -104,7 +112,7 @@ export type AppUser = {
   active: boolean;
 };
 
-const dispatch = MODULES.find((m) => m.id === 'dispatch')!.permissions.map((p) => p.id);
+const dispatch = MODULES.find((m) => m.id === 'dispatch')!.permissions.map((p) => p.id).filter((p) => p !== 'slips.approve120');
 
 // Starting roles. The admin can edit these or add more in Users and roles.
 export const seedRoles: Role[] = [
@@ -115,6 +123,7 @@ export const seedRoles: Role[] = [
     permissions: dispatch,
   },
   { id: 'ops-head', name: 'Operations head', permissions: [...dispatch, 'hr.view', 'hr.manage'] },
+  { id: 'slip-maker', name: 'Packing slip maker', permissions: ['stock.view', 'orders.view', 'orders.assign', 'slips.make', 'reports.view'] },
   { id: 'putaway', name: 'Putaway staff', permissions: ['stock.view', 'stock.putaway', 'stock.transfer'] },
   { id: 'picker', name: 'Picker', permissions: ['stock.view', 'orders.view', 'orders.pick'] },
   { id: 'packer', name: 'Packer', permissions: ['orders.view', 'orders.pack', 'bills.send'] },
@@ -125,6 +134,10 @@ export const seedRoles: Role[] = [
 // Demo staff for the UI phase. All demo staff use the same password as the admin login.
 export const seedUsers: AppUser[] = [
   { id: 'u-admin', name: 'Aeromen Admin', email: 'aeromenclothingllp@gmail.com', password: 'aeromen1234', roleId: 'owner', godowns: 'all', active: true },
+  { id: 'u-manager', name: 'Vikram Joshi', email: 'manager@aeromen.in', password: 'aeromen1234', roleId: 'manager', godowns: 'all', active: true },
+  { id: 'u-neha', name: 'Neha Rao', email: 'neha@aeromen.in', password: 'aeromen1234', roleId: 'slip-maker', godowns: 'all', active: true },
+  { id: 'u-karan', name: 'Karan Singh', email: 'karan@aeromen.in', password: 'aeromen1234', roleId: 'picker', godowns: ['MAIN'], active: true },
+  { id: 'u-salim', name: 'Salim Khan', email: 'salim@aeromen.in', password: 'aeromen1234', roleId: 'picker', godowns: ['MAIN', 'JD'], active: true },
   { id: 'u-suresh', name: 'Suresh Patil', email: 'suresh@aeromen.in', phone: '98200 11223', password: 'aeromen1234', roleId: 'manager', godowns: 'all', active: true },
   { id: 'u-deepak', name: 'Deepak Yadav', email: 'deepak@aeromen.in', phone: '98200 44556', password: 'aeromen1234', roleId: 'putaway', godowns: ['MAIN', 'JD'], active: true },
   { id: 'u-ravi', name: 'Ravi Kumar', email: 'ravi@aeromen.in', phone: '98200 77889', password: 'aeromen1234', roleId: 'picker', godowns: ['MAIN'], active: true },

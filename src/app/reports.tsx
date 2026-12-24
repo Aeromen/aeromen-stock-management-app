@@ -4,6 +4,7 @@ import { ScrollView, Text, View } from 'react-native';
 
 import { CompanySwitch, CompanyTag } from '@/components/nav';
 import { PendingOut } from '@/components/pending-out';
+import { PickerReport } from '@/components/picker-report';
 import { Badge, Card, Chip, Divider, Empty, Row, Screen, SectionTitle, TopBar } from '@/components/ui';
 import { deadStock, outReasons, slipPcs } from '@/data/docs';
 import { productById } from '@/data/mock';
@@ -11,7 +12,8 @@ import { useCompany } from '@/lib/company';
 import { locationsOf, useStore } from '@/lib/store';
 import { font, num, useColors } from '@/theme';
 
-type Tab = 'output' | 'dead';
+type Tab = 'output' | 'pickers' | 'dead';
+const TABS: { id: Tab; label: string }[] = [{ id: 'output', label: 'Output' }, { id: 'pickers', label: 'Pickers' }, { id: 'dead', label: 'Dead stock' }];
 const DAYS = [30, 60, 90, 180];
 
 export default function Reports() {
@@ -20,16 +22,16 @@ export default function Reports() {
   return (
     <Screen header={<TopBar title="Reports" right={<CompanySwitch />} />}>
       <Row style={{ backgroundColor: c.surface3, borderRadius: 16, padding: 4 }}>
-        {(['output', 'dead'] as Tab[]).map((t) => (
+        {TABS.map(({ id: t, label }) => (
           <Text
             key={t}
             onPress={() => setTab(t)}
             style={{ flex: 1, textAlign: 'center', paddingVertical: 12, borderRadius: 12, overflow: 'hidden', fontSize: 16, fontWeight: '700', color: tab === t ? c.text : c.muted, backgroundColor: tab === t ? c.surface : 'transparent' }}>
-            {t === 'output' ? 'Output' : 'Dead stock'}
+            {label}
           </Text>
         ))}
       </Row>
-      {tab === 'output' ? <OutputReport /> : <DeadStock />}
+      {tab === 'output' ? <OutputReport /> : tab === 'pickers' ? <PickerReport /> : <DeadStock />}
     </Screen>
   );
 }

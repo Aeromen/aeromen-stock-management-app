@@ -8,7 +8,20 @@ The app is built with Expo (SDK 58) and React Native. It is UI only for now. All
 - Email: `aeromenclothingllp@gmail.com`
 - Password: `aeromen1234`
 
-The login is hard-coded in `src/lib/auth.tsx` and will be replaced by real sign-in later.
+**Other demo logins** (same password as above)
+
+| Email | Who | Use it to |
+| --- | --- | --- |
+| `manager@aeromen.in` | Vikram, warehouse manager | Approve slips, set party category and hold, picker work |
+| `neha@aeromen.in` | Neha, packing slip maker | Make manual and automatic slips |
+| `ravi@aeromen.in`, `karan@aeromen.in`, `salim@aeromen.in` | Pickers | Pick a slip and mark it ready |
+
+Demo slips live in memory: closing the app fully starts the demo data again. To follow one slip through several
+people, sign out and in without closing the app.
+
+The packing slip rules are in `src/lib/slip-rules.ts`. Check them with `node scripts/test-slip-rules.mts`.
+
+The logins are in `src/lib/access.ts` and will be replaced by real sign-in later.
 
 ## What you need (already on this laptop)
 

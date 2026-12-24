@@ -90,10 +90,17 @@ function companyOfArticle(article: string): CompanyId {
   for (const ch of article) h = (h * 31 + ch.charCodeAt(0)) | 0;
   return Math.abs(h) % 3 === 0 ? 'MAX' : 'AEROMEN';
 }
+/** Sizes a party can order although Logic has no stock row for them. Demo only, always 0 in stock. */
+for (const [name, size] of [['PW255 F/S WHITE', 'L'], ['2978 A F/S CHECKS', 'L']]) {
+  const sibling = products.find((p) => p.name === name)!;
+  const id = `${sibling.id}-${size}`;
+  products.push({ ...sibling, id, itemCode: id, barcode: id, size });
+}
 const productMap = new Map(products.map((p) => [p.id, p]));
 
 /** Closing stock per item, as Logic ERP reports it. */
 export const erpQty: Record<string, number> = Object.fromEntries(rows.map((r) => [r[0], r[4]]));
+for (const p of products) erpQty[p.id] ??= 0;
 
 export const warehouses: Warehouse[] = [
   { id: 'MAIN', name: 'Main Godown', short: 'Main', racks: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], cols: 10, capacity: 300 },
@@ -185,43 +192,75 @@ function buildStock(): StockRow[] {
 
 export const initialStock = buildStock();
 
-export const pickers = ['Ravi', 'Suresh', 'Imran', 'Deepak', 'Jagdish'];
+/** Demo dates move with today, so "30 hours ago" always makes sense. */
+export const dateText = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+const daysAgo = (n: number) => dateText(Date.now() - n * 24 * 3600e3);
 
-// Demo sales orders, built from items that really have stock in each company.
-const plentyOf = (co: CompanyId) =>
-  products.filter((p) => p.company === co && erpQty[p.id] >= 12).sort((a, b) => erpQty[b.id] - erpQty[a.id]);
-const plenty = { AEROMEN: plentyOf('AEROMEN'), MAX: plentyOf('MAX') };
-export const pid = (co: CompanyId, i: number) => plenty[co][i % plenty[co].length].id;
-const line = (co: CompanyId, i: number, qty: number, rate: number): OrderLine => ({ productId: pid(co, i), qty, rate });
+const byName = new Map(products.map((p) => [`${p.name}|${p.size}`, p.id]));
+/** Order lines of one article: item name, rate, pieces per size. */
+const art = (name: string, rate: number, sizes: Record<string, number>): OrderLine[] =>
+  Object.entries(sizes).map(([size, qty]) => ({ productId: byName.get(`${name}|${size}`)!, qty, rate }));
 
+type PartyRef = Pick<SalesOrder, 'customer' | 'city' | 'state' | 'phone'> & { transport?: string; agent?: string };
+const P: Record<string, PartyRef> = {
+  ganesh: { customer: 'Shree Ganesh Garments', city: 'Surat', state: 'Gujarat', phone: '+91 98250 •••••', transport: 'VRL Logistics', agent: 'Mahesh' },
+  rangoli: { customer: 'Rangoli', city: 'Belpahar', state: 'Odisha', phone: '+91 94370 •••••', agent: 'Direct' },
+  royal: { customer: 'Royal Menswear', city: 'Indore', state: 'Madhya Pradesh', phone: '+91 99260 •••••', transport: 'Shree Maruti Courier' },
+  kapoor: { customer: 'Kapoor Textiles', city: 'Delhi', state: 'Delhi', phone: '+91 98110 •••••' },
+  kv: { customer: 'K Ventures', city: 'Raipur', state: 'Chhattisgarh', phone: '+91 97300 •••••', transport: 'Gati' },
+  nfp: { customer: 'New Fashion Point', city: 'Pune', state: 'Maharashtra', phone: '+91 97300 •••••' },
+  metro: { customer: 'Metro Mens Hub', city: 'Hyderabad', state: 'Telangana', phone: '+91 90000 •••••', transport: 'TCI Express' },
+  krishna: { customer: 'Krishna Collection', city: 'Nagpur', state: 'Maharashtra', phone: '+91 97640 •••••' },
+};
+const so = (id: string, company: CompanyId, number: string, orderNo: string, ago: number, party: keyof typeof P, lines: OrderLine[][], extra: Partial<SalesOrder> = {}): SalesOrder => ({
+  id, company, number, orderNo, date: daysAgo(ago), ...P[party], status: 'new', lines: lines.flat(), ...extra,
+});
+
+// Demo sales orders, newest first, on real items. Each pending one shows a packing slip rule.
 export const orders: SalesOrder[] = [
-  {
-    id: 'o1', company: 'AEROMEN', number: 'SO-24117', orderNo: '3170', date: '12 Dec 2026', customer: 'Shree Ganesh Garments', city: 'Surat', state: 'Gujarat', phone: '+91 98250 •••••', status: 'new',
-    transport: 'VRL Logistics', agent: 'Mahesh',
-    lines: [line('AEROMEN', 0, 24, 735), line('AEROMEN', 3, 12, 735), line('AEROMEN', 7, 18, 699)],
-  },
-  {
-    id: 'o5', company: 'MAX', number: 'SO-5178', orderNo: '3166', date: '01 Dec 2026', customer: 'Rangoli', city: 'Belpahar', state: 'Odisha', phone: '+91 94370 •••••', status: 'new',
-    remark: 'With box', agent: 'Direct',
-    lines: [line('MAX', 0, 6, 1065), line('MAX', 2, 4, 1250), line('MAX', 5, 6, 1130), line('MAX', 8, 3, 1375)],
-  },
-  {
-    id: 'o2', company: 'AEROMEN', number: 'SO-24118', orderNo: '3168', date: '10 Dec 2026', customer: 'Royal Menswear', city: 'Indore', state: 'Madhya Pradesh', phone: '+91 99260 •••••', status: 'picking', picker: 'Ravi',
-    transport: 'Shree Maruti Courier',
-    lines: [line('AEROMEN', 11, 10, 910), line('AEROMEN', 14, 10, 910), line('AEROMEN', 18, 6, 560)],
-  },
-  {
-    id: 'o3', company: 'MAX', number: 'SO-5172', orderNo: '3159', date: '09 Dec 2026', customer: 'Kapoor Textiles', city: 'Delhi', state: 'Delhi', phone: '+91 98110 •••••', status: 'packed', picker: 'Suresh',
-    lines: [line('MAX', 12, 10, 1050), line('MAX', 15, 10, 1050)],
-    originalSlip: { [pid('MAX', 12)]: 10, [pid('MAX', 15)]: 8 },
-  },
-  {
-    id: 'o4', company: 'AEROMEN', number: 'SO-24109', orderNo: '3151', date: '08 Dec 2026', customer: 'K Ventures', city: 'Raipur', state: 'Chhattisgarh', phone: '+91 97300 •••••', status: 'billed', picker: 'Imran',
-    transport: 'Gati', remark: 'Rangoli',
-    lines: [line('AEROMEN', 30, 6, 1065), line('AEROMEN', 33, 6, 1250), line('AEROMEN', 36, 8, 1130)],
-    originalSlip: { [pid('AEROMEN', 30)]: 6, [pid('AEROMEN', 33)]: 6, [pid('AEROMEN', 36)]: 8 },
-  },
+  // Second order of the same party: does not fit under 54 with the first.
+  so('o6', 'AEROMEN', 'SO-24126', '3178', 2, 'ganesh', [art('P441 B F/S LINING', 735, { M: 6, L: 6, XL: 4, XXL: 2 })]),
+  so('o1', 'AEROMEN', 'SO-24117', '3170', 9, 'ganesh', [
+    art('S339 B F/S PLAIN', 735, { M: 6, L: 6, XL: 6 }), art('3073 D F/S CHECKS', 735, { M: 6, L: 6, XL: 6 }), art('2024 A F/S CORE', 699, { M: 4, L: 4, XL: 4 }),
+  ]),
+  // Blocked article (only M and XL), and an article going without L.
+  so('o9', 'AEROMEN', 'SO-24121', '3174', 6, 'kv', [
+    art('2972 B F/S LINING', 910, { M: 6, L: 6, XL: 6 }), art('P437 B F/S LINING', 875, { M: 6, L: 6, XL: 6 }),
+    art('2978 A F/S CHECKS', 690, { S: 2, M: 4, L: 4 }), art('PW255 F/S WHITE', 560, { M: 6, L: 6, XL: 6 }),
+  ]),
+  // CORE short by a few: stays pending.
+  so('o5', 'MAX', 'SO-5178', '3166', 12, 'rangoli', [
+    art('A49 U F/S CORE', 1065, { M: 8, L: 8, XL: 8 }), art('A49 K F/S CORE', 1065, { L: 6, XL: 6, XXL: 6 }), art('2973 B F/S LINING', 1130, { M: 4, L: 4, XL: 4 }),
+  ], { remark: 'With box' }),
+  // Bills older than 120 days.
+  so('o7', 'AEROMEN', 'SO-24119', '3172', 8, 'royal', [art('3133 B F/S CHECKS', 910, { M: 6, L: 6, XL: 6 }), art('2972 A F/S LINING', 910, { M: 6, L: 6, XL: 6 })]),
+  // One article ordered as a single piece.
+  so('o13', 'MAX', 'SO-5181', '3175', 5, 'kapoor', [
+    art('P496 B F/S CHECKS', 1050, { M: 6, L: 6, XL: 6 }), art('2991 A F/S CHECKS', 1050, { M: 6, L: 6, XL: 6 }), art('2964 B F/S CHECKS', 990, { L: 1 }),
+  ]),
+  // Under 36 pieces.
+  so('o8', 'AEROMEN', 'SO-24123', '3176', 4, 'nfp', [art('3035 H B/D CHECKS', 780, { M: 6, L: 6, XL: 6 })]),
+  // Party on hold.
+  so('o10', 'AEROMEN', 'SO-24124', '3177', 3, 'krishna', [art('3074 E F/S LINING', 840, { M: 12, L: 12, XL: 12 })]),
+
+  // Orders that already have a packing slip (see seedSlips).
+  so('o24', 'AEROMEN', 'SO-24115', '3169', 10, 'ganesh', [art('P1283 D F/S CORE', 735, { M: 15, L: 15, XL: 15 })]),
+  so('o25', 'AEROMEN', 'SO-24114', '3168', 11, 'metro', [art('P1283 N F/S CORE', 735, { M: 14, L: 14, XL: 12 })]),
+  so('o20', 'AEROMEN', 'SO-24112', '3165', 12, 'kv', [art('P1283 M F/S CORE', 735, { M: 14, L: 14, XL: 14 })]),
+  so('o21', 'MAX', 'SO-5174', '3162', 13, 'kapoor', [art('A49 B F/S CORE', 1065, { M: 12, L: 12, XL: 12 })]),
+  so('o22', 'AEROMEN', 'SO-24110', '3160', 14, 'nfp', [art('P684 2 F/S CORE', 560, { M: 14, L: 14, XL: 12 })]),
+  so('o23', 'MAX', 'SO-5172', '3159', 14, 'rangoli', [art('A49 A F/S CORE', 1050, { M: 12, L: 12, XL: 12 })]),
+  so('o4', 'AEROMEN', 'SO-24109', '3151', 16, 'kv', [art('L312 F/S CORE', 1065, { S: 6, M: 14, L: 14, XL: 14 })]),
+  so('o26', 'MAX', 'SO-5165', '3148', 18, 'kapoor', [art('2790 J F/S CORE', 1050, { M: 12, L: 14, XL: 12 })]),
+  so('o27', 'AEROMEN', 'SO-24101', '3140', 20, 'ganesh', [art('2024 Q F/S CORE', 699, { M: 14, L: 14, XL: 14 })]),
 ];
+// Logic's own slips, for matching: one short by 2, one correct.
+const fromLogic = (id: string, change: number) => {
+  const o = orders.find((x) => x.id === id)!;
+  o.originalSlip = Object.fromEntries(o.lines.map((l, i) => [l.productId, l.qty - (i ? 0 : change)]));
+};
+fromLogic('o22', 2);
+fromLogic('o4', 0);
 
 export const statusMeta: Record<OrderStatus, { label: string; step: number }> = {
   new: { label: 'New', step: 1 },
